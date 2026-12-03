@@ -129,19 +129,7 @@ export async function detectAppVersion(): Promise<AppVersionInfo> {
     }
   }
 
-  // 2. Android APK
-  const apkVersion = (window as any)?.AndroidNativeApp?.getVersionName?.();
-  if (typeof apkVersion === 'string' && apkVersion.trim()) {
-    return {
-      version: apkVersion.trim(),
-      build: installed?.build ?? FALLBACK_APP_BUILD,
-      commit: installed?.commit,
-      builtAt: installed?.builtAt,
-      source: 'apk',
-    };
-  }
-
-  // 3. Manifest bundled with this build
+  // 2. Manifest bundled with / served to this build (reflects OTA-applied files)
   const manifestRes = await fetchWithTimeout('/ota-manifest.json');
   if (manifestRes && manifestRes.ok) {
     try {
@@ -158,6 +146,18 @@ export async function detectAppVersion(): Promise<AppVersionInfo> {
     } catch {
       // fall through
     }
+  }
+
+  // 3. Android APK wrapper version (does NOT change on OTA, hence checked after the manifest)
+  const apkVersion = (window as any)?.AndroidNativeApp?.getVersionName?.();
+  if (typeof apkVersion === 'string' && apkVersion.trim()) {
+    return {
+      version: apkVersion.trim(),
+      build: installed?.build ?? FALLBACK_APP_BUILD,
+      commit: installed?.commit,
+      builtAt: installed?.builtAt,
+      source: 'apk',
+    };
   }
 
   // 4. Last update recorded on this device

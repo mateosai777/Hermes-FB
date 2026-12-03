@@ -1,7 +1,7 @@
 {
-  "version": "3.21.1",
-  "buildNumber": 322,
-  "builtAt": "2026-12-03T18:55:53.049Z",
+  "version": "3.22.0",
+  "buildNumber": 323,
+  "builtAt": "2026-12-03T19:13:26.082Z",
   "commitHash": "9bbf3e1",
   "githubRepo": "mateosai777/Hermes-FB",
   "githubBranch": "main",
@@ -17,24 +17,24 @@
       "size": 1844
     },
     {
-      "path": "assets/AnalyticsView-CSGc3oUz.js",
-      "sha256": "cadfcb7e1ebd4b97502c3555472c4b7bfbaed9863f4c2040c9bbfb294a610fd6",
-      "size": 42840
+      "path": "assets/AnalyticsView-C5O9tlqQ.js",
+      "sha256": "e1d0220223b328867d6489ff6a405cf5fd213283e8f4ac30849b29effa3051d3",
+      "size": 42808
     },
     {
-      "path": "assets/CustomTopicsView-NP6xl2mA.js",
-      "sha256": "4b8e0cb83a1addf638a581e19ca6e82f24bcf41d8e2bdbbfc5f961ec9d8b8051",
-      "size": 8649
+      "path": "assets/CustomTopicsView-C8oeyICs.js",
+      "sha256": "f25233035868eb2377801b233cb1bc207d1820bd339105f5e752ce3391816d19",
+      "size": 8611
     },
     {
-      "path": "assets/ScenariosView-CDkTrbr-.js",
-      "sha256": "aa27209de5153fb4ccb4d0ccc99c8460cbfa1c5f903e3fcb3e2f4a38a0f3f667",
-      "size": 21003
+      "path": "assets/ScenariosView-CH8ykL9p.js",
+      "sha256": "06516381ba77428286bb41d875fcdf913e39aa7b45d11f7ee9b55cea2b67be64",
+      "size": 21009
     },
     {
-      "path": "assets/SettingsView-BoGCBNnU.js",
-      "sha256": "a51a2862c536559c94bf498423074b1de16bb2c2e6ab4d4e00de42f8d13b6078",
-      "size": 141303
+      "path": "assets/SettingsView-igHInKNZ.js",
+      "sha256": "24bcc4be2160bf843000ee3e877d5afbedb253c83198bee17b89cab019352edb",
+      "size": 138480
     },
     {
       "path": "assets/aistudio/Paste_November_27__2026_-_11_50AM_b560fd97",
@@ -52,19 +52,14 @@
       "size": 9001
     },
     {
-      "path": "assets/circle-alert-D4FL4Wow.js",
-      "sha256": "a27f918c52b8da787ef94cd8df76e1fd59f593f1ef30515faca24e3f59a01631",
-      "size": 240
+      "path": "assets/index-BiEuCPHy.js",
+      "sha256": "af1bee8e37238e58d993385606751cd1426274f627532e0b5e2bc4d75713fa6d",
+      "size": 839301
     },
     {
-      "path": "assets/index-B48pPwf3.css",
-      "sha256": "7c48690071626014e231f400f69a96f1d045c11b4945b282e7d29fbf12a12b62",
-      "size": 122182
-    },
-    {
-      "path": "assets/index-Ckdokzbs.js",
-      "sha256": "c6544fcd56a8909ecdb49d67b46b903b6c530903592c8e636efdb59148bc8673",
-      "size": 826859
+      "path": "assets/index-DFVtApCo.css",
+      "sha256": "5a419fe2849f0c64115e224818a6e0b6c12b129dbc6b922a9ea7bbf6ee685169",
+      "size": 122659
     },
     {
       "path": "icon.svg",
@@ -73,7 +68,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "f40c7e34329e59911ac5bc29b69328571c1edbde16c08d3811bf2af29ce99e2c",
+      "sha256": "18d0eaabc95f395fddc489fd02d7c023f478fd39d088e1358523568c0503994a",
       "size": 1594
     },
     {
@@ -113,12 +108,12 @@
     },
     {
       "path": "sw.js",
-      "sha256": "500d2e1355dfbc6e7d9c9072468d0a07569dca01d50edaab0aed2ff83e59cf6d",
-      "size": 1879
+      "sha256": "7f12ffc42b0093f8b202012e611678f39bbadec498593fbe1177eb6cd1dc5c45",
+      "size": 1825
     },
     {
       "path": "twa-manifest.json",
-      "sha256": "bf83f046fe2f1ad5545641fca07d662fd5983677d6c2a95f7fede1324dab13ce",
+      "sha256": "45907adea05b675048cc03b2d450a0ecd0b6886ede59be0956ad91c5e75943ef",
       "size": 2697
     },
     {

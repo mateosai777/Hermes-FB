@@ -33,6 +33,7 @@ import { translate } from './i18n/translations';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { HandsFreeAudioCoachModal } from './components/HandsFreeAudioCoachModal';
+import { AppUpdatePrompt } from './components/AppUpdatePrompt';
 import {
   selectPreChatPrimingPhrases,
   selectEspresso90sPhrases
@@ -1093,6 +1094,9 @@ export default function App() {
           onFinishAudioSession={handleFinishPractice}
           onClose={() => setShowDashboardAudioCoach(false)}
         />
+
+        {/* Launch-time OTA check: shows "vOLD -> vNEW" when a newer release exists */}
+        <AppUpdatePrompt />
 
         <BottomNav
           activeTab={activeTab}

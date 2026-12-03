@@ -26,6 +26,7 @@ import {
   saveInstalledBuildInfo,
   type AppVersionInfo,
 } from '../utils/appVersion';
+import { isNewerVersion } from '../utils/versionCompare';
 
 const DEFAULT_OTA_SERVER_URL =
   'https://ais-dev-zmkm3usybkxtwbqoxp6lb4-524543330935.europe-west2.run.app';
@@ -153,9 +154,9 @@ export const AppUpdateCard: React.FC = () => {
 
         const hasBaseline = Boolean(installed?.version) || Object.keys(installedFiles).length > 0;
 
-        // An update means "there are files to replace". A version bump with identical
-        // file hashes describes the build that is already running, not a pending update.
-        const available = hasBaseline && diffCount > 0;
+        // Update when files differ OR a strictly newer version was published.
+        const available =
+          hasBaseline && (diffCount > 0 || isNewerVersion(nextRemoteVersion, installed?.version));
 
         setRemoteVersion(nextRemoteVersion || null);
         setIsUpdateAvailable(available);
@@ -265,19 +266,10 @@ export const AppUpdateCard: React.FC = () => {
       }
     }
 
-    // 3. First run on this device: the running build becomes the baseline,
-    //    otherwise every check would report all files as "pending".
-    if (!getInstalledBuildInfo() && Object.keys(getInstalledFilesMap()).length === 0) {
-      await recordInstalledBuild(
-        latestStatus
-          ? {
-              version: latestStatus.version,
-              build: latestStatus.buildNumber,
-              commit: latestStatus.git?.commitHash
-            }
-          : undefined
-      );
-    }
+    // 3. Refresh the baseline from the build this device is actually serving.
+    //    In the APK that is the local ota_www/bundled manifest, in the browser the
+    //    served manifest — so a plain rebuild never looks like a pending update.
+    await recordInstalledBuild();
 
     setInstalledInfo(await detectAppVersion());
 
