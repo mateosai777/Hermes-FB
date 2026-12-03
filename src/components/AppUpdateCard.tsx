@@ -23,6 +23,7 @@ import {
   getInstalledBuildInfo,
   getInstalledFilesMap,
   LAST_CHECK_KEY,
+  migrateLegacyRepo,
   saveInstalledBuildInfo,
   type AppVersionInfo,
 } from '../utils/appVersion';
@@ -91,7 +92,7 @@ export const AppUpdateCard: React.FC = () => {
   const [githubRepo, setGithubRepo] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_GITHUB_CFG_KEY) || '{}');
-      return String(saved.repoUrl || DEFAULT_GITHUB_REPO);
+      return String(saved.repoUrl ? migrateLegacyRepo(saved.repoUrl) : DEFAULT_GITHUB_REPO);
     } catch {
       return DEFAULT_GITHUB_REPO;
     }

@@ -13,6 +13,7 @@ import {
   DEFAULT_GITHUB_REPO,
   getInstalledBuildInfo,
   getInstalledFilesMap,
+  migrateLegacyRepo,
   saveInstalledBuildInfo,
 } from '../utils/appVersion';
 
@@ -69,14 +70,21 @@ export function parseOwnerRepo(input: string): { owner: string; repo: string } |
   return null;
 }
 
-/** Repository configured by the user in Settings (falls back to the built-in repo). */
+/** Repository configured by the user in Settings (legacy names are migrated). */
 export function getRepoConfig(): RepoConfig {
   try {
     const saved = JSON.parse(localStorage.getItem(GITHUB_CFG_KEY) || '{}');
-    return {
-      repo: String(saved.repoUrl || DEFAULT_GITHUB_REPO).trim() || DEFAULT_GITHUB_REPO,
-      branch: String(saved.branch || DEFAULT_GITHUB_BRANCH).trim() || DEFAULT_GITHUB_BRANCH,
-    };
+    const repo = migrateLegacyRepo(saved.repoUrl);
+    const branch = String(saved.branch || DEFAULT_GITHUB_BRANCH).trim() || DEFAULT_GITHUB_BRANCH;
+    // Persist the migration so older clients stop pointing at the stale repo.
+    if (repo !== saved.repoUrl || saved.branch !== branch) {
+      try {
+        localStorage.setItem(GITHUB_CFG_KEY, JSON.stringify({ repoUrl: repo, branch }));
+      } catch {
+        // ignore
+      }
+    }
+    return { repo, branch };
   } catch {
     return { repo: DEFAULT_GITHUB_REPO, branch: DEFAULT_GITHUB_BRANCH };
   }

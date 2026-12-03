@@ -15,6 +15,27 @@ export const FALLBACK_APP_BUILD = 321;
 export const DEFAULT_GITHUB_REPO = 'mateosai777/Hermes-FB';
 export const DEFAULT_GITHUB_BRANCH = 'main';
 
+/**
+ * Repositories used by older builds (<= 3.21.x). They must be kept in sync
+ * until every installed client has migrated, otherwise OTA keeps reinstalling
+ * the old release.
+ */
+export const LEGACY_GITHUB_REPOS = ['mateosai777/Fluent-Buddy'];
+
+/** Normalizes a configured repo and migrates legacy names to the current one. */
+export function migrateLegacyRepo(repo: string | undefined | null): string {
+  const clean = String(repo || '')
+    .trim()
+    .replace(/^https?:\/\/github\.com\//i, '')
+    .replace(/\.git$/i, '')
+    .replace(/^\/+|\/+$/g, '');
+  if (!clean) return DEFAULT_GITHUB_REPO;
+  const isLegacy = LEGACY_GITHUB_REPOS.some(
+    legacy => legacy.toLowerCase() === clean.toLowerCase()
+  );
+  return isLegacy ? DEFAULT_GITHUB_REPO : clean;
+}
+
 export const INSTALLED_VERSION_KEY = 'fluent_buddy_installed_version_v1';
 export const INSTALLED_FILES_KEY = 'fluent_buddy_installed_files_v1';
 export const LAST_CHECK_KEY = 'fluent_buddy_last_check_v1';
