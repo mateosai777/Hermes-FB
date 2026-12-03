@@ -683,7 +683,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   Model czatu Groq LPU (Chat Model)
                 </label>
                 <select
-                  value={preferences.groqModel || 'llama-3.3-70b-versatile'}
+                  value={preferences.groqModel || 'openai/gpt-oss-120b'}
                   onChange={e => onUpdatePreferences({ groqModel: e.target.value })}
                   className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white outline-none focus:border-indigo-600 font-mono"
                 >

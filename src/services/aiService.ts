@@ -11,11 +11,10 @@ export const DEFAULT_MODEL_LIST = [
 ];
 
 export const DEFAULT_GROQ_MODEL_LIST = [
-  'llama-3.3-70b-versatile',
-  'llama-3.1-8b-instant',
-  'meta-llama/llama-4-scout-17b-16e-instruct',
-  'qwen-qwq-32b',
-  'gemma2-9b-it'
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.8-27b',
+  'allam-2-7b'
 ];
 
 export interface VerifyKeyResult {

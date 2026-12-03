@@ -57,7 +57,7 @@ export async function callStandaloneAiDirect(
   const preferGroq = (provider === 'groq' || provider === 'auto') && Boolean(groqKey);
 
   const tryGroq = async () => {
-    const model = params.groqModel || 'llama-3.3-70b-versatile';
+    const model = params.groqModel || 'openai/gpt-oss-120b';
     const messages: Array<{ role: string; content: string }> = [];
     if (params.systemInstruction) {
       messages.push({ role: 'system', content: params.systemInstruction });

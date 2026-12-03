@@ -662,7 +662,7 @@ STRICT RULES:
     return cleaned;
   };
 
-  // 1. If Groq key is provided, try ultra-fast llama-3.1-8b-instant first (<200ms)
+  // 1. If Groq key is provided, try an ultra-fast, non-reasoning model first (<200ms)
   const cleanGroqKey = (groqApiKey || process.env.GROQ_API_KEY || "").trim();
   if (cleanGroqKey) {
     try {
@@ -674,7 +674,7 @@ STRICT RULES:
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            model: "llama-3.1-8b-instant",
+            model: "qwen/qwen3.8-27b",
             messages: [
               {
                 role: "user",

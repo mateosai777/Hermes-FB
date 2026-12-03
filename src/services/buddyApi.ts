@@ -69,7 +69,7 @@ function getStoredProviderConfig(overrides?: {
   const aiProvider: AIProvider =
     overrides?.aiProvider || storedPrefs?.aiProvider || "auto";
   const groqModel: string =
-    overrides?.groqModel || storedPrefs?.groqModel || "llama-3.3-70b-versatile";
+    overrides?.groqModel || storedPrefs?.groqModel || "openai/gpt-oss-120b";
 
   return {
     apiKey: effectiveApiKey,

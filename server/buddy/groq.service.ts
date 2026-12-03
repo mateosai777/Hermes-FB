@@ -7,17 +7,26 @@ import {
 
 export const GROQ_API_BASE = "https://api.groq.com/openai/v1";
 
-export const DEFAULT_GROQ_CHAT_MODEL = "llama-3.3-70b-versatile";
-export const DEFAULT_GROQ_FAST_MODEL = "llama-3.1-8b-instant";
+export const DEFAULT_GROQ_CHAT_MODEL = "openai/gpt-oss-120b";
+export const DEFAULT_GROQ_FAST_MODEL = "qwen/qwen3.8-27b";
 export const DEFAULT_GROQ_STT_MODEL = "whisper-large-v3-turbo";
 
 export const DEFAULT_GROQ_MODELS = [
-  "llama-3.3-70b-versatile",
-  "llama-3.1-8b-instant",
-  "meta-llama/llama-4-scout-17b-16e-instruct",
-  "qwen-qwq-32b",
-  "gemma2-9b-it"
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
+  "qwen/qwen3.8-27b",
+  "allam-2-7b"
 ];
+
+/**
+ * Reasoning models (gpt-oss) spend output tokens on hidden reasoning.
+ * Keep that overhead minimal and out of the user-visible answer.
+ */
+function groqReasoningParams(modelName: string): Record<string, unknown> {
+  return /gpt-oss/i.test(modelName)
+    ? { reasoning_effort: "low", reasoning_format: "hidden" }
+    : {};
+}
 
 export function resolveGroqApiKey(clientKey?: string): string {
   const clean = (clientKey || process.env.GROQ_API_KEY || "")
@@ -53,8 +62,8 @@ export function buildGroqModelChain(
     (fallbackModel || "").trim() || DEFAULT_GROQ_FAST_MODEL,
     DEFAULT_GROQ_CHAT_MODEL,
     DEFAULT_GROQ_FAST_MODEL,
-    "meta-llama/llama-4-scout-17b-16e-instruct",
-    "gemma2-9b-it"
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b"
   ].filter(Boolean);
 
   return selectAvailableModels(`groq:${apiKey}`, candidates);
@@ -295,7 +304,8 @@ export async function generateGroqChatCompletion(params: {
         model: modelName,
         messages: fullMessages,
         temperature: params.temperature ?? 0.7,
-        max_tokens: params.maxTokens ?? 450
+        max_tokens: params.maxTokens ?? 450,
+        ...groqReasoningParams(modelName)
       };
       if (params.jsonMode) {
         payload.response_format = { type: "json_object" };
@@ -400,7 +410,8 @@ export async function streamGroqChatCompletion(params: {
             messages: fullMessages,
             temperature: params.temperature ?? 0.75,
             max_tokens: params.maxTokens ?? 360,
-            stream: true
+            stream: true,
+            ...groqReasoningParams(modelName)
           }),
           signal: params.signal
         }),

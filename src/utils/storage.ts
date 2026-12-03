@@ -77,7 +77,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   fallbackModel: 'gemini-3.8-flash',
   aiProvider: 'auto',
   groqApiKey: '',
-  groqModel: 'llama-3.3-70b-versatile',
+  groqModel: 'openai/gpt-oss-120b',
   customPrompt: '',
   useCustomPrompt: false,
   darkMode: false,
