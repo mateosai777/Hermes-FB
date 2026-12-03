@@ -14,7 +14,8 @@ import {
   Square,
   Search,
   Languages,
-  Zap
+  Zap,
+  ChevronDown
 } from 'lucide-react';
 import { UserPreferences, EnglishLevel, AccentType, ExaminerLevel, AIProvider } from '../types';
 import type { BuddySettings, BuddyMemory } from '../types/buddy';
@@ -46,7 +47,7 @@ import {
 } from '../utils/storage';
 import { StrictnessThresholdsEditor } from '../components/StrictnessThresholdsEditor';
 import { AppearanceSettingsCard } from '../components/AppearanceSettingsCard';
-import { AndroidS22InstallCard } from '../components/AndroidS22InstallCard';
+import { AndroidInstallCard } from '../components/AndroidInstallCard';
 import { AppUpdateCard } from '../components/AppUpdateCard';
 import { AppVersionBadge } from '../components/AppVersionBadge';
 
@@ -65,6 +66,40 @@ interface SettingsViewProps {
   onSyncPhrases?: () => void;
 }
 
+const SETTINGS_COLLAPSED_KEY = 'fluent_buddy_settings_collapsed_v1';
+
+/** Collapsible wrapper used by every Settings category. */
+const SettingsSection: React.FC<{
+  open: boolean;
+  title: string;
+  collapseLabel: string;
+  expandLabel: string;
+  onToggle: () => void;
+  children: React.ReactNode;
+}> = ({ open, title, collapseLabel, expandLabel, onToggle, children }) => (
+  <section className="space-y-2.5">
+    <div className="flex items-center justify-between gap-2 px-0.5">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer py-1"
+      >
+        <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
+        <span>{title}</span>
+      </button>
+      <button
+        type="button"
+        onClick={onToggle}
+        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+      >
+        {open ? collapseLabel : expandLabel}
+      </button>
+    </div>
+    {open ? children : null}
+  </section>
+);
+
 export const SettingsView: React.FC<SettingsViewProps> = ({
   preferences,
   onUpdatePreferences,
@@ -80,6 +115,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSyncPhrases
 }) => {
   const { t, lang, setLang } = useLanguage();
+
+  // Collapse state for every Settings category (persisted across sessions)
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SETTINGS_COLLAPSED_KEY) || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleSection = useCallback((key: string) => {
+    setCollapsedSections(prev => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(SETTINGS_COLLAPSED_KEY, JSON.stringify(next));
+      } catch {
+        // ignore quota / private mode
+      }
+      return next;
+    });
+  }, []);
   const [apiKeyInput, setApiKeyInput] = useState(preferences.apiKey);
   const lastVerifiedKeyRef = useRef((preferences.apiKey || '').trim().replace(/^["']|["']$/g, ''));
   const [savedKey, setSavedKey] = useState(false);
@@ -481,6 +537,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Interface Language (PL / EN) Card */}
+      <SettingsSection open={!collapsedSections['lang']} title={t('settings.section.lang')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('lang')}>
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
@@ -520,20 +577,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </div>
       </div>
+      </SettingsSection>
 
       {/* 1-Click App Update & GitHub OTA Sync Tile */}
+      <SettingsSection open={!collapsedSections['update']} title={t('settings.section.update')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('update')}>
       <AppUpdateCard />
+      </SettingsSection>
 
-      {/* Samsung Galaxy S22 / Android Installation & APK Pack Tile */}
-      <AndroidS22InstallCard />
+      {/* Android Installation & APK Pack Tile */}
+      <SettingsSection open={!collapsedSections['android']} title={t('settings.section.android')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('android')}>
+      <AndroidInstallCard />
+      </SettingsSection>
 
       {/* Appearance, Theme Skins, Fonts, Buttons, Colors & Module Visibility Tile */}
+      <SettingsSection open={!collapsedSections['appearance']} title={t('settings.section.appearance')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('appearance')}>
       <AppearanceSettingsCard
         preferences={preferences}
         onUpdatePreferences={onUpdatePreferences}
       />
+      </SettingsSection>
 
       {/* Buddy Settings Panel (CEFR, Correction Mode, Gentle Word Recovery, Memory, Language Analysis) */}
+      <SettingsSection open={!collapsedSections['buddy']} title={t('settings.section.buddy')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('buddy')}>
       <BuddySettingsPanel
         settings={buddySettings}
         onChange={onUpdateBuddySettings}
@@ -545,8 +610,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onExportBackup={onExportBackup}
         onImportBackup={onImportBackup}
       />
+      </SettingsSection>
 
       {/* Pillar 1: Groq LPU "Voice Turbo" & Hybrid Gemini <-> Groq Failover Engine */}
+      <SettingsSection open={!collapsedSections['groq']} title={t('settings.section.groq')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('groq')}>
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -737,8 +804,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </form>
       </div>
+      </SettingsSection>
 
       {/* API Key BYOK + Gemini Primary & Fallback Model Selector Card */}
+      <SettingsSection open={!collapsedSections['gemini']} title={t('settings.section.gemini')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('gemini')}>
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -887,8 +956,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </form>
       </div>
+      </SettingsSection>
 
       {/* Voice Selection & Speed Settings */}
+      <SettingsSection open={!collapsedSections['voice']} title={t('settings.section.voice')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('voice')}>
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1303,8 +1374,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           })()}
         </div>
       </div>
+      </SettingsSection>
 
       {/* Custom Prompt for AI Buddy Card */}
+      <SettingsSection open={!collapsedSections['prompt']} title={t('settings.section.prompt')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('prompt')}>
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1432,8 +1505,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
         </div>
       </div>
+      </SettingsSection>
 
       {/* Phrase Database Sync Card */}
+      <SettingsSection open={!collapsedSections['sync']} title={t('settings.section.sync')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('sync')}>
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 flex items-center justify-center">
@@ -1468,8 +1543,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </div>
       </div>
+      </SettingsSection>
 
       {/* Language & Accent Settings */}
+      <SettingsSection open={!collapsedSections['examiner']} title={t('settings.section.examiner')} collapseLabel={t('settings.collapse')} expandLabel={t('settings.expand')} onToggle={() => toggleSection('examiner')}>
       <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 flex items-center justify-center">
@@ -1597,6 +1674,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           />
         </div>
       </div>
+      </SettingsSection>
     </div>
   );
 };

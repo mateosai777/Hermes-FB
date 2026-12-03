@@ -899,7 +899,7 @@ export default function App() {
     setActiveTab('practice');
   }, [phrases, preferences.level, dailyPhrase, buddyMemory]);
 
-  // Handle Android S22 One UI Home Screen App Shortcuts (?action=espresso | ?action=audiocoach | ?tab=buddy | ?tab=phrasebook)
+  // Handle Android Home Screen App Shortcuts (?action=espresso | ?action=audiocoach | ?tab=buddy | ?tab=phrasebook)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);

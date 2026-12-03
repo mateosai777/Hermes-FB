@@ -72,21 +72,21 @@ export function initAndroidNativeBridge(): void {
     const syntheticVoices: any[] = [
       {
         voiceURI: 'android-en-US-native',
-        name: 'Google US English (Android S22 Native)',
+        name: 'Google US English (Android Native)',
         lang: 'en-US',
         localService: true,
         default: true
       },
       {
         voiceURI: 'android-en-GB-native',
-        name: 'Google UK English (Android S22 Native)',
+        name: 'Google UK English (Android Native)',
         lang: 'en-GB',
         localService: true,
         default: false
       },
       {
         voiceURI: 'android-pl-PL-native',
-        name: 'Google Polski (Android S22 Native)',
+        name: 'Google Polski (Android Native)',
         lang: 'pl-PL',
         localService: true,
         default: false

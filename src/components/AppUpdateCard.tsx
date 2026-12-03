@@ -1015,11 +1015,11 @@ export const AppUpdateCard: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               {statusData?.apk?.exists
-                ? `📦 Release APK: FluentBuddy-Samsung-S22.apk (${(
+                ? `📦 APK (Android) · v${statusData.version} · ${(
                     statusData.apk.sizeBytes /
                     (1024 * 1024)
-                  ).toFixed(2)} MB) · v${statusData.version}`
-                : '📦 Release APK gotowy'}
+                  ).toFixed(2)} MB`
+                : '📦 APK (Android) gotowy'}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
