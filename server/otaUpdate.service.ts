@@ -175,9 +175,21 @@ export function parseGitHubOwnerRepo(repoUrl: string): { owner: string; repo: st
   return null;
 }
 
+/**
+ * Prefers the project's own git repository (real commit history) and falls back
+ * to the auxiliary git dir used by the in-app publish flow.
+ */
+async function runGitSafe(rootDir: string, args: string[], timeout = 25000): Promise<string> {
+  if (fs.existsSync(path.resolve(rootDir, '.git'))) {
+    const { stdout } = await execFileAsync('git', ['-C', rootDir, ...args], { timeout });
+    return stdout;
+  }
+  return runGit(rootDir, args, timeout);
+}
+
 async function getCurrentGitCommit(rootDir: string): Promise<string> {
   try {
-    const out = await runGit(rootDir, ['rev-parse', '--short', 'HEAD']);
+    const out = await runGitSafe(rootDir, ['rev-parse', '--short', 'HEAD']);
     return out.trim() || '9ed5f46';
   } catch {
     return '9ed5f46';
@@ -260,14 +272,14 @@ export async function getGitStatusSummary(rootDir: string): Promise<{
   const gh = loadGitHubConfig(rootDir);
   try {
     const commitHash = await getCurrentGitCommit(rootDir);
-    const logOut = await runGit(rootDir, ['log', '-1', '--pretty=format:%s|||%ci']).catch(
+    const logOut = await runGitSafe(rootDir, ['log', '-1', '--pretty=format:%s|||%ci']).catch(
       () => `release(v${readAppRelease(rootDir).version})|||${new Date().toISOString()}`
     );
     const [lastCommitMessage, lastCommitDate] = logOut.split('|||');
-    const branchOut = await runGit(rootDir, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(
+    const branchOut = await runGitSafe(rootDir, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(
       () => 'main'
     );
-    const statusOut = await runGit(rootDir, ['status', '--porcelain']).catch(() => '');
+    const statusOut = await runGitSafe(rootDir, ['status', '--porcelain']).catch(() => '');
 
     const changedFilesCount = statusOut
       .split('\n')
