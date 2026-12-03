@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { PhraseItem, UserPreferences } from '../types';
 import { matchesActivePhraseLevel } from '../data';
-import { speakText } from '../services/aiService';
+import { speakText, sanitizeForSpeech } from '../services/aiService';
+import { buildCoachPrompt } from '../utils/coachPrompts';
 import { getResolvedAppearance } from '../utils/appearance';
 import { isPhraseDueToday } from '../utils/storage';
 import { useLanguage } from '../i18n/LanguageContext';
@@ -44,10 +45,11 @@ function speakPolishPrompt(textPl: string, rate: number = 1.0): Promise<void> {
         resolve();
       }
     };
-    const safety = setTimeout(finish, 5500);
+    const wordCount = textPl.trim().split(/\s+/).filter(Boolean).length;
+    const safety = setTimeout(finish, Math.max(5500, wordCount * 420));
     try {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(textPl);
+      const utterance = new SpeechSynthesisUtterance(sanitizeForSpeech(textPl, { polish: true }));
       utterance.lang = 'pl-PL';
       utterance.rate = Math.max(0.8, Math.min(1.2, rate));
       const voices = window.speechSynthesis.getVoices();
@@ -169,6 +171,7 @@ export const HandsFreeAudioCoachModal: React.FC<HandsFreeAudioCoachModalProps> =
   const startTimeRef = useRef<number>(Date.now());
   const recallCountMapRef = useRef<Record<string, number>>({});
   const matchedCurrentRef = useRef<boolean>(false);
+  const lastPromptTemplateRef = useRef<number>(-1);
 
   const stopMic = useCallback(() => {
     if (recognitionRef.current) {
@@ -309,13 +312,22 @@ export const HandsFreeAudioCoachModal: React.FC<HandsFreeAudioCoachModalProps> =
         setMatchedCurrent(false);
         matchedCurrentRef.current = false;
 
-        // STEP 1: Polish prompt (TTS pl-PL)
+        // STEP 1: Polish prompt (TTS pl-PL) — randomized phrasing, punctuation stripped
         setStage('speaking_pl');
         stopMic();
-        const plPromptText = entry.isRecallRetry
-          ? `Powtórka utrwalająca. Jak powiesz: ${phraseItem.translation}?`
-          : `Jak powiesz po angielsku: ${phraseItem.translation}?`;
-        await speakPolishPrompt(plPromptText, 1.02);
+        const promptLang: 'pl' | 'en' = lang === 'en' ? 'en' : 'pl';
+        const prompt = buildCoachPrompt({
+          lang: promptLang,
+          translation: phraseItem.translation,
+          isRetry: Boolean(entry.isRecallRetry),
+          avoidIndex: lastPromptTemplateRef.current,
+        });
+        lastPromptTemplateRef.current = prompt.templateIndex;
+        if (promptLang === 'en') {
+          await speakEnglishModel(prompt.text, preferences);
+        } else {
+          await speakPolishPrompt(prompt.text, 1.02);
+        }
         if (!isRunningRef.current) return;
 
         // STEP 2: User Turn (3s / 4s / 6s pause + continuous mic)

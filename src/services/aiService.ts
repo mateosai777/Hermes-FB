@@ -180,6 +180,40 @@ export function stopSpeaking() {
   }
 }
 
+/**
+ * Removes punctuation that Polish/English TTS engines read out loud
+ * (e.g. a lone "." becomes "kropka", "..." becomes "wielokropek").
+ * Returns text that is safe to hand to SpeechSynthesis.
+ */
+export function sanitizeForSpeech(raw: string, options?: { polish?: boolean }): string {
+  let text = String(raw || '')
+    .replace(/[*_`#>|]+/g, ' ')
+    .replace(/[„”"“«»]/g, '')
+    .replace(/\.{2,}|…/g, ', ')
+    .replace(/(^|[\s(])[.](?=[\s)]|$)/g, '$1 ')
+    .replace(/([.!?])[.!?]+/g, '$1')
+    .replace(/([?!,;:])\1+/g, '$1')
+    .replace(/\s+([?!,;:])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+  if (options?.polish) {
+    text = text
+      .replace(/\s*\/\s*/g, ' lub ')
+      .replace(/\s*&\s*/g, ' i ')
+      .replace(/\s*\+\s*/g, ' plus ');
+  }
+
+  return text;
+}
+
+/** Drops trailing punctuation so callers can append their own terminator. */
+export function stripTrailingPunctuation(raw: string): string {
+  return String(raw || '')
+    .replace(/[\s.?!,;:…]+$/g, '')
+    .trim();
+}
+
 function buildUtterance(
   text: string,
   accent: 'american' | 'british' = 'american',
@@ -187,7 +221,7 @@ function buildUtterance(
   voiceURI: string = '',
   pitch?: number
 ): SpeechSynthesisUtterance {
-  const utterance = new SpeechSynthesisUtterance(text);
+  const utterance = new SpeechSynthesisUtterance(sanitizeForSpeech(text));
   const safeVoiceURI = voiceURI.startsWith('gemini:') ? '' : voiceURI;
   const voices = window.speechSynthesis.getVoices();
   const { voice: selectedVoice, preset, lang } = resolveVoiceForSpeech(voices, safeVoiceURI, accent);

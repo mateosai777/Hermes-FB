@@ -48,6 +48,7 @@ import { StrictnessThresholdsEditor } from '../components/StrictnessThresholdsEd
 import { AppearanceSettingsCard } from '../components/AppearanceSettingsCard';
 import { AndroidS22InstallCard } from '../components/AndroidS22InstallCard';
 import { AppUpdateCard } from '../components/AppUpdateCard';
+import { AppVersionBadge } from '../components/AppVersionBadge';
 
 interface SettingsViewProps {
   preferences: UserPreferences;
@@ -476,6 +477,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {t('settings.subtitle')}
         </p>
+        <AppVersionBadge label={t('settings.versionLabel')} />
       </div>
 
       {/* Interface Language (PL / EN) Card */}

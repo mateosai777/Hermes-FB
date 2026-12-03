@@ -6,9 +6,48 @@ import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
-export const APP_RELEASE_VERSION = '3.21.0';
-export const APP_RELEASE_BUILD = 321;
 const GIT_DIR_PATH = '/tmp/fluent-buddy-git';
+
+export interface AppRelease {
+  version: string;
+  build: number;
+  releasedAt: string;
+}
+
+const FALLBACK_RELEASE: AppRelease = { version: '3.21.0', build: 321, releasedAt: '' };
+const VERSION_FILE = 'version.json';
+
+/**
+ * Reads the single source of truth for the app version (`version.json`).
+ * Falls back to package.json, then to a compiled-in default.
+ */
+export function readAppRelease(rootDir: string): AppRelease {
+  try {
+    const raw = fs.readFileSync(path.resolve(rootDir, VERSION_FILE), 'utf-8');
+    const parsed = JSON.parse(raw) as Partial<AppRelease>;
+    const version = String(parsed.version || '').trim();
+    const build = Number(parsed.build);
+    if (version) {
+      return {
+        version,
+        build: Number.isFinite(build) && build > 0 ? build : FALLBACK_RELEASE.build,
+        releasedAt: parsed.releasedAt ? String(parsed.releasedAt) : ''
+      };
+    }
+  } catch {
+    // version.json missing — try package.json below
+  }
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'package.json'), 'utf-8'));
+    const version = String(pkg?.version || '').trim();
+    if (version && version !== '0.0.0') {
+      return { ...FALLBACK_RELEASE, version };
+    }
+  } catch {
+    // ignore
+  }
+  return FALLBACK_RELEASE;
+}
 
 export interface OtaFileEntry {
   path: string;
@@ -63,7 +102,7 @@ async function runGit(rootDir: string, args: string[], timeout = 25000): Promise
         `--work-tree=${rootDir}`,
         'commit',
         '-m',
-        `release(v${APP_RELEASE_VERSION}): Fluent Buddy OTA & signed APK`
+        `release(v${readAppRelease(rootDir).version}): Fluent Buddy OTA & signed APK`
       ],
       { cwd: rootDir }
     ).catch(() => {});
@@ -88,7 +127,7 @@ export function loadGitHubConfig(rootDir: string): GitHubConfig {
     // ignore
   }
   return {
-    repoUrl: String(stored.repoUrl || process.env.GITHUB_REPO || 'mateosai777/Fluent-Buddy').trim(),
+    repoUrl: String(stored.repoUrl || process.env.GITHUB_REPO || 'mateosai777/Hermes-FB').trim(),
     branch: String(stored.branch || process.env.GITHUB_BRANCH || 'main').trim() || 'main',
     token: String(stored.token || process.env.GITHUB_TOKEN || '').trim()
   };
@@ -171,14 +210,15 @@ export async function generateOtaManifest(rootDir: string): Promise<OtaManifest>
   const distDir = path.resolve(rootDir, 'dist');
   const publicDir = path.resolve(rootDir, 'public');
   const gh = loadGitHubConfig(rootDir);
+  const release = readAppRelease(rootDir);
   const commitHash = await getCurrentGitCommit(rootDir);
   const files = collectDistFiles(distDir, distDir).filter(
     f => f.path !== 'ota-manifest.json'
   );
 
   const manifest: OtaManifest = {
-    version: APP_RELEASE_VERSION,
-    buildNumber: APP_RELEASE_BUILD,
+    version: release.version,
+    buildNumber: release.build,
     builtAt: new Date().toISOString(),
     commitHash,
     githubRepo: gh.repoUrl,
@@ -221,7 +261,7 @@ export async function getGitStatusSummary(rootDir: string): Promise<{
   try {
     const commitHash = await getCurrentGitCommit(rootDir);
     const logOut = await runGit(rootDir, ['log', '-1', '--pretty=format:%s|||%ci']).catch(
-      () => `release(v${APP_RELEASE_VERSION})|||${new Date().toISOString()}`
+      () => `release(v${readAppRelease(rootDir).version})|||${new Date().toISOString()}`
     );
     const [lastCommitMessage, lastCommitDate] = logOut.split('|||');
     const branchOut = await runGit(rootDir, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(
@@ -232,7 +272,9 @@ export async function getGitStatusSummary(rootDir: string): Promise<{
     const changedFilesCount = statusOut
       .split('\n')
       .map(s => s.trim())
-      .filter(Boolean).length;
+      .filter(Boolean)
+      // Generated artifacts (dist bundles + regenerated OTA manifests) are not real code changes.
+      .filter(line => !/\sdist\//.test(line) && !line.includes('ota-manifest.json')).length;
 
     return {
       initialized: true,
@@ -247,7 +289,7 @@ export async function getGitStatusSummary(rootDir: string): Promise<{
     return {
       initialized: true,
       commitHash: '9ed5f46',
-      lastCommitMessage: `release(v${APP_RELEASE_VERSION}): Fluent Buddy OTA & signed APK`,
+      lastCommitMessage: `release(v${readAppRelease(rootDir).version}): Fluent Buddy OTA & signed APK`,
       lastCommitDate: new Date().toISOString(),
       branch: gh.branch || 'main',
       remoteUrl: gh.repoUrl,
@@ -293,7 +335,7 @@ export async function performGitCommitAndPush(
       await runGit(rootDir, ['add', '-A']);
       const msg =
         options?.commitMessage ||
-        `chore(release): Fluent Buddy v${APP_RELEASE_VERSION} auto-sync & APK update`;
+        `chore(release): Fluent Buddy v${readAppRelease(rootDir).version} auto-sync & APK update`;
       await runGit(rootDir, ['commit', '-m', msg]).catch(() => {});
     }
   } catch {

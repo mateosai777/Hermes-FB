@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Smartphone,
   Download,
@@ -10,6 +10,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { detectAppVersion, formatAppVersion } from '../utils/appVersion';
 
 const ACTIVE_APP_URL =
   'https://ais-dev-zmkm3usybkxtwbqoxp6lb4-524543330935.europe-west2.run.app';
@@ -20,6 +21,17 @@ export const AndroidS22InstallCard: React.FC = () => {
 
   const [showInstructions, setShowInstructions] = useState(true);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [appVersionLabel, setAppVersionLabel] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    detectAppVersion().then(info => {
+      if (!cancelled) setAppVersionLabel(formatAppVersion(info));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleCopyUrl = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -82,7 +94,7 @@ export const AndroidS22InstallCard: React.FC = () => {
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase tracking-wider">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>FluentBuddy-Samsung-S22.apk · v3.21.0 · 1,9 MB</span>
+                  <span>FluentBuddy-Samsung-S22.apk · {appVersionLabel || 'v3.21.0'} · 1,9 MB</span>
                 </div>
                 <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
                   {isEn

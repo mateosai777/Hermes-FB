@@ -655,7 +655,11 @@ public class MainActivity extends Activity {
     private class AndroidAppBridge {
         @JavascriptInterface
         public String getVersionName() {
-            return "3.21.0";
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) {
+                return "3.21.0";
+            }
         }
 
         @JavascriptInterface

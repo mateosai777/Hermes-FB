@@ -13,12 +13,26 @@ import {
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { isStandaloneAndroidApk } from '../utils/androidBridge';
+import {
+  DEFAULT_GITHUB_BRANCH,
+  DEFAULT_GITHUB_REPO,
+  detectAppVersion,
+  FALLBACK_APP_BUILD,
+  FALLBACK_APP_VERSION,
+  formatAppVersion,
+  getInstalledBuildInfo,
+  getInstalledFilesMap,
+  LAST_CHECK_KEY,
+  saveInstalledBuildInfo,
+  type AppVersionInfo,
+} from '../utils/appVersion';
 
 const DEFAULT_OTA_SERVER_URL =
   'https://ais-dev-zmkm3usybkxtwbqoxp6lb4-524543330935.europe-west2.run.app';
 
-const STORAGE_OTA_SNAPSHOT_KEY = 'fluent_buddy_ota_files_snapshot_v1';
-const STORAGE_OTA_COMMIT_KEY = 'fluent_buddy_ota_commit_v1';
+const FALLBACK_VERSION = FALLBACK_APP_VERSION;
+const FALLBACK_BUILD = FALLBACK_APP_BUILD;
+
 const STORAGE_GITHUB_CFG_KEY = 'fluent_buddy_github_update_cfg_v1';
 
 interface OtaStatusResponse {
@@ -70,21 +84,23 @@ export const AppUpdateCard: React.FC = () => {
   const [statusData, setStatusData] = useState<OtaStatusResponse | null>(null);
   const [isUpdateAvailable, setIsUpdateAvailable] = useState<boolean>(false);
   const [pendingUpdateFilesCount, setPendingUpdateFilesCount] = useState<number>(0);
+  const [remoteVersion, setRemoteVersion] = useState<string | null>(null);
+  const [installedInfo, setInstalledInfo] = useState<AppVersionInfo | null>(null);
 
   const [githubRepo, setGithubRepo] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_GITHUB_CFG_KEY) || '{}');
-      return String(saved.repoUrl || 'mateosai777/Fluent-Buddy');
+      return String(saved.repoUrl || DEFAULT_GITHUB_REPO);
     } catch {
-      return 'mateosai777/Fluent-Buddy';
+      return DEFAULT_GITHUB_REPO;
     }
   });
   const [githubBranch, setGithubBranch] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_GITHUB_CFG_KEY) || '{}');
-      return String(saved.branch || 'main');
+      return String(saved.branch || DEFAULT_GITHUB_BRANCH);
     } catch {
-      return 'main';
+      return DEFAULT_GITHUB_BRANCH;
     }
   });
   const [githubToken, setGithubToken] = useState<string>(() => {
@@ -121,46 +137,88 @@ export const AppUpdateCard: React.FC = () => {
   const evaluateUpdateAvailability = useCallback(
     (manifest: RemoteManifestResponse | null, status: OtaStatusResponse | null) => {
       try {
-        const storedSnapshotRaw = localStorage.getItem(STORAGE_OTA_SNAPSHOT_KEY);
-        const storedCommit = localStorage.getItem(STORAGE_OTA_COMMIT_KEY) || '';
-        const storedSnapshot: Record<string, string> = storedSnapshotRaw
-          ? JSON.parse(storedSnapshotRaw)
-          : {};
-
+        const installed = getInstalledBuildInfo();
+        const installedFiles = getInstalledFilesMap();
         const remoteFiles = Array.isArray(manifest?.files) ? manifest!.files! : [];
-        const remoteCommit = manifest?.commitHash || status?.git?.commitHash || '';
+        const nextRemoteVersion = String(manifest?.version || status?.version || '').trim();
 
         let diffCount = 0;
         if (remoteFiles.length > 0) {
           for (const f of remoteFiles) {
-            if (!storedSnapshot[f.path] || storedSnapshot[f.path] !== f.sha256) {
+            if (installedFiles[f.path] !== f.sha256) {
               diffCount++;
             }
           }
         }
 
-        const commitDiffers = Boolean(remoteCommit && storedCommit !== remoteCommit);
-        const gitHasUncommitted = (status?.git?.changedFilesCount || 0) > 0;
+        const hasBaseline = Boolean(installed?.version) || Object.keys(installedFiles).length > 0;
 
-        if (diffCount > 0 || commitDiffers || gitHasUncommitted) {
-          setIsUpdateAvailable(true);
-          setPendingUpdateFilesCount(
-            diffCount > 0 ? diffCount : status?.git?.changedFilesCount || remoteFiles.length || 1
-          );
-        } else {
-          setIsUpdateAvailable(false);
-          setPendingUpdateFilesCount(0);
+        // An update means "there are files to replace". A version bump with identical
+        // file hashes describes the build that is already running, not a pending update.
+        const available = hasBaseline && diffCount > 0;
+
+        setRemoteVersion(nextRemoteVersion || null);
+        setIsUpdateAvailable(available);
+        setPendingUpdateFilesCount(available ? diffCount : 0);
+        try {
+          localStorage.setItem(LAST_CHECK_KEY, new Date().toISOString());
+        } catch {
+          // ignore
         }
       } catch {
-        setIsUpdateAvailable(true);
+        setIsUpdateAvailable(false);
+        setPendingUpdateFilesCount(0);
       }
     },
     []
   );
 
+  /** Records the build that is actually running on this device (baseline for diffing). */
+  const recordInstalledBuild = useCallback(
+    async (fallback?: { version?: string; build?: number; commit?: string }) => {
+      let files: Record<string, string> = {};
+      let version = String(fallback?.version || '').trim();
+      let build = Number(fallback?.build) || 0;
+      let commit = fallback?.commit;
+      let builtAt: string | undefined;
+      try {
+        const baselineUrls = ['/api/ota/manifest', '/ota-manifest.json'];
+        for (const url of baselineUrls) {
+          const res = await fetch(url, { cache: 'no-store' });
+          if (!res.ok) continue;
+          const m = await res.json();
+          version = version || String(m.version || '');
+          build = build || Number(m.buildNumber) || 0;
+          commit = m.commitHash ? String(m.commitHash) : commit;
+          builtAt = m.builtAt ? String(m.builtAt) : undefined;
+          files = Object.fromEntries(
+            (Array.isArray(m.files) ? m.files : []).map((f: { path: string; sha256: string }) => [
+              f.path,
+              f.sha256,
+            ])
+          );
+          break;
+        }
+      } catch {
+        // keep whatever the caller passed
+      }
+      saveInstalledBuildInfo({
+        version: version || '3.21.0',
+        build: build || 321,
+        commit,
+        builtAt,
+        files: Object.keys(files).length > 0 ? files : undefined,
+      });
+    },
+    []
+  );
+
   const fetchUpdateStatus = useCallback(async () => {
-    const base = isStandaloneAndroidApk() ? DEFAULT_OTA_SERVER_URL : '';
+    const inApk = isStandaloneAndroidApk();
+    const base = inApk ? DEFAULT_OTA_SERVER_URL : '';
     let latestStatus: OtaStatusResponse | null = null;
+
+    // 1. Running Express backend (web / PWA / dev server)
     try {
       const res = await fetch(`${base}/api/app-update/status`, { cache: 'no-store' });
       if (res.ok) {
@@ -175,14 +233,18 @@ export const AppUpdateCard: React.FC = () => {
         }
       }
     } catch {
-      // If offline inside Android APK, read local ota-manifest.json
+      // offline (APK without backend) — handled below
+    }
+
+    // 2. Offline fallback: the manifest bundled with this build
+    if (!latestStatus) {
       try {
         const localRes = await fetch('/ota-manifest.json', { cache: 'no-store' });
         if (localRes.ok) {
           const m = await localRes.json();
           latestStatus = {
-            version: m.version || '3.21.0',
-            buildNumber: m.buildNumber || 321,
+            version: m.version || FALLBACK_VERSION,
+            buildNumber: m.buildNumber || FALLBACK_BUILD,
             builtAt: m.builtAt || '',
             trackedFilesCount: Array.isArray(m.files) ? m.files.length : 0,
             git: {
@@ -190,7 +252,7 @@ export const AppUpdateCard: React.FC = () => {
               commitHash: m.commitHash || 'apk-local',
               lastCommitMessage: 'Wersja zainstalowana w APK',
               lastCommitDate: m.builtAt || '',
-              branch: m.githubBranch || 'main',
+              branch: m.githubBranch || DEFAULT_GITHUB_BRANCH,
               remoteUrl: m.githubRepo || '',
               changedFilesCount: 0
             },
@@ -203,36 +265,50 @@ export const AppUpdateCard: React.FC = () => {
       }
     }
 
-    // Check remote OTA manifest (GitHub raw if configured, otherwise /api/ota/manifest)
-    try {
-      let manifestData: RemoteManifestResponse | null = null;
-      const parsedGh = parseOwnerRepo(githubRepo);
-      if (parsedGh) {
-        const ghRes = await fetch(
-          `https://raw.githubusercontent.com/${parsedGh.owner}/${parsedGh.repo}/${
-            githubBranch || 'main'
-          }/public/ota-manifest.json?t=${Date.now()}`,
-          { cache: 'no-store' }
-        ).catch(() => null);
-        if (ghRes && ghRes.ok) {
-          manifestData = await ghRes.json();
+    // 3. First run on this device: the running build becomes the baseline,
+    //    otherwise every check would report all files as "pending".
+    if (!getInstalledBuildInfo() && Object.keys(getInstalledFilesMap()).length === 0) {
+      await recordInstalledBuild(
+        latestStatus
+          ? {
+              version: latestStatus.version,
+              build: latestStatus.buildNumber,
+              commit: latestStatus.git?.commitHash
+            }
+          : undefined
+      );
+    }
+
+    setInstalledInfo(await detectAppVersion());
+
+    // 4. Remote manifest. Prefer the same origin that serves the files;
+    //    inside the APK the GitHub manifest comes first (no backend there).
+    const parsedGh = parseOwnerRepo(githubRepo);
+    const ghManifestUrl = parsedGh
+      ? `https://raw.githubusercontent.com/${parsedGh.owner}/${parsedGh.repo}/${
+          githubBranch || DEFAULT_GITHUB_BRANCH
+        }/public/ota-manifest.json?t=${Date.now()}`
+      : '';
+    const urls = inApk
+      ? [ghManifestUrl, `${base}/api/ota/manifest?t=${Date.now()}`, '/ota-manifest.json']
+      : [`${base}/api/ota/manifest?t=${Date.now()}`, ghManifestUrl, '/ota-manifest.json'];
+
+    let manifestData: RemoteManifestResponse | null = null;
+    for (const url of urls) {
+      if (!url) continue;
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res.ok) {
+          manifestData = (await res.json()) as RemoteManifestResponse;
+          break;
         }
-      }
-      if (!manifestData) {
-        const mRes = await fetch(`${base}/api/ota/manifest?t=${Date.now()}`, {
-          cache: 'no-store'
-        });
-        if (mRes.ok) {
-          manifestData = await mRes.json();
-        }
-      }
-      evaluateUpdateAvailability(manifestData, latestStatus);
-    } catch {
-      if (latestStatus) {
-        evaluateUpdateAvailability(null, latestStatus);
+      } catch {
+        // try the next source
       }
     }
-  }, [githubRepo, githubBranch, evaluateUpdateAvailability]);
+
+    evaluateUpdateAvailability(manifestData, latestStatus);
+  }, [githubRepo, githubBranch, evaluateUpdateAvailability, recordInstalledBuild]);
 
   useEffect(() => {
     fetchUpdateStatus();
@@ -276,7 +352,6 @@ export const AppUpdateCard: React.FC = () => {
     }
 
     const url = new URL(window.location.href);
-    url.searchParams.set('updated', String(Date.now()));
     window.location.replace(url.toString());
   };
 
@@ -301,7 +376,7 @@ export const AppUpdateCard: React.FC = () => {
   ): Promise<{ commitHash: string; pushedCount: number }> => {
     if (!token) {
       throw new Error(
-        'Aby wysłać pliki na GitHub (mateosai777/Fluent-Buddy), wklej swój Token GitHub PAT (zaczynający się od ghp_...).'
+        `Aby wysłać pliki na GitHub (${DEFAULT_GITHUB_REPO}), wklej swój Token GitHub PAT (zaczynający się od ghp_...).`
       );
     }
 
@@ -364,12 +439,12 @@ export const AppUpdateCard: React.FC = () => {
     const firstCommit = await putGitHubFile(
       'public/ota-manifest.json',
       manifestBase64,
-      `chore(ota): update public/ota-manifest.json (v${manifestJson.version || '3.21.0'})`
+      `chore(ota): update public/ota-manifest.json (v${manifestJson.version || FALLBACK_VERSION})`
     );
     await putGitHubFile(
       'ota-manifest.json',
       manifestBase64,
-      `chore(ota): update ota-manifest.json (v${manifestJson.version || '3.21.0'})`
+      `chore(ota): update ota-manifest.json (v${manifestJson.version || FALLBACK_VERSION})`
     );
 
     const files: Array<{ path: string; sha256: string }> = Array.isArray(manifestJson.files)
@@ -412,7 +487,7 @@ export const AppUpdateCard: React.FC = () => {
     setIsUpdating(true);
     setResultMessage(null);
     setUpdatedFilesList([]);
-    const effectiveRepo = githubRepo.trim() || 'mateosai777/Fluent-Buddy';
+    const effectiveRepo = githubRepo.trim() || DEFAULT_GITHUB_REPO;
     const effectiveBranch = githubBranch.trim() || 'main';
     if (!githubRepo.trim()) {
       setGithubRepo(effectiveRepo);
@@ -429,8 +504,8 @@ export const AppUpdateCard: React.FC = () => {
         );
 
         const parsedGh = parseOwnerRepo(effectiveRepo) || {
-          owner: 'mateosai777',
-          repo: 'Fluent-Buddy'
+          owner: DEFAULT_GITHUB_REPO.split('/')[0],
+          repo: DEFAULT_GITHUB_REPO.split('/')[1]
         };
         const ghBaseUrl = `https://raw.githubusercontent.com/${parsedGh.owner}/${parsedGh.repo}/${effectiveBranch}`;
 
@@ -450,7 +525,7 @@ export const AppUpdateCard: React.FC = () => {
             // If user provided a GitHub Token on the phone, automatically push bundled files to initialize the empty GitHub repo!
             if (githubToken.trim()) {
               setUpdateStepText(
-                'Inicjowanie pustego repozytorium GitHub mateosai777/Fluent-Buddy (wysyłanie plików)...'
+                `Inicjowanie pustego repozytorium GitHub ${DEFAULT_GITHUB_REPO} (wysyłanie plików)...`
               );
               await pushBundledFilesDirectlyToGitHubApi(
                 parsedGh.owner,
@@ -496,21 +571,20 @@ export const AppUpdateCard: React.FC = () => {
         }
 
         const changed = Array.isArray(otaRes.updatedFiles) ? otaRes.updatedFiles : [];
-        if (otaRes.commitHash) {
-          try {
-            localStorage.setItem(STORAGE_OTA_COMMIT_KEY, otaRes.commitHash);
-          } catch {
-            // ignore
-          }
-        }
+        // Persist the build we just installed in the APK overlay (files + version).
+        await recordInstalledBuild({
+          version: otaRes.version || FALLBACK_VERSION,
+          commit: otaRes.commitHash
+        });
+        setInstalledInfo(await detectAppVersion());
         setIsUpdateAvailable(false);
         setPendingUpdateFilesCount(0);
         setUpdatedFilesList(changed);
         setResultMessage({
           type: 'success',
           text: isEn
-            ? `Updated to v${otaRes.version || '3.21.0'} (${otaRes.commitHash || 'latest'}). Replaced ${changed.length} files. Restarting app...`
-            : `Zaktualizowano aplikację do v${otaRes.version || '3.21.0'} (commit ${otaRes.commitHash || 'latest'}). Pobrano i podmieniono plików: ${changed.length}. Restartowanie aplikacji...`
+            ? `Updated to ${formatAppVersion({ version: otaRes.version || FALLBACK_VERSION, build: statusData?.buildNumber || FALLBACK_BUILD })} (${otaRes.commitHash || 'latest'}). Replaced ${changed.length} files. Restarting app...`
+            : `Zaktualizowano aplikację do ${formatAppVersion({ version: otaRes.version || FALLBACK_VERSION, build: statusData?.buildNumber || FALLBACK_BUILD })} (commit ${otaRes.commitHash || 'latest'}). Pobrano i podmieniono plików: ${changed.length}. Restartowanie aplikacji...`
         });
 
         setUpdateStepText(
@@ -527,12 +601,7 @@ export const AppUpdateCard: React.FC = () => {
           : '1/3 Pobieranie najnowszych plików z GitHub i porównywanie zmienionych plików...'
       );
 
-      let previousSnapshot: Record<string, string> = {};
-      try {
-        previousSnapshot = JSON.parse(localStorage.getItem(STORAGE_OTA_SNAPSHOT_KEY) || '{}');
-      } catch {
-        previousSnapshot = {};
-      }
+      const previousSnapshot: Record<string, string> = getInstalledFilesMap();
 
       const res = await fetch('/api/app-update/run', {
         method: 'POST',
@@ -571,15 +640,19 @@ export const AppUpdateCard: React.FC = () => {
         }).catch(() => {});
       }
 
-      // Save new SHA-256 snapshot and commit hash in localStorage
+      // Persist the freshly installed build (hashes + version) as the new baseline
       const nextSnapshot: Record<string, string> = {};
       for (const f of manifestFiles) {
         nextSnapshot[f.path] = f.sha256;
       }
-      localStorage.setItem(STORAGE_OTA_SNAPSHOT_KEY, JSON.stringify(nextSnapshot));
-      if (data.commitHash) {
-        localStorage.setItem(STORAGE_OTA_COMMIT_KEY, String(data.commitHash));
-      }
+      saveInstalledBuildInfo({
+        version: data.version || FALLBACK_VERSION,
+        build: Number(data.buildNumber) || FALLBACK_BUILD,
+        commit: data.commitHash ? String(data.commitHash) : undefined,
+        builtAt: data.manifest?.builtAt,
+        files: nextSnapshot
+      });
+      setInstalledInfo(await detectAppVersion());
 
       setIsUpdateAvailable(false);
       setPendingUpdateFilesCount(0);
@@ -614,7 +687,7 @@ export const AppUpdateCard: React.FC = () => {
     if (isPushing) return;
     setIsPushing(true);
     setResultMessage(null);
-    const effectiveRepo = githubRepo.trim() || 'mateosai777/Fluent-Buddy';
+    const effectiveRepo = githubRepo.trim() || DEFAULT_GITHUB_REPO;
     const effectiveBranch = githubBranch.trim() || 'main';
     persistGitHubConfig(effectiveRepo, effectiveBranch, githubToken);
 
@@ -622,8 +695,8 @@ export const AppUpdateCard: React.FC = () => {
       // If running inside standalone Android APK, push directly to GitHub API using user's token
       if (isStandaloneAndroidApk()) {
         const parsedGh = parseOwnerRepo(effectiveRepo) || {
-          owner: 'mateosai777',
-          repo: 'Fluent-Buddy'
+          owner: DEFAULT_GITHUB_REPO.split('/')[0],
+          repo: DEFAULT_GITHUB_REPO.split('/')[1]
         };
         const pushed = await pushBundledFilesDirectlyToGitHubApi(
           parsedGh.owner,
@@ -652,8 +725,8 @@ export const AppUpdateCard: React.FC = () => {
       if (text.trim().startsWith('<')) {
         // Fallback to direct GitHub REST API push if backend returned HTML proxy page
         const parsedGh = parseOwnerRepo(effectiveRepo) || {
-          owner: 'mateosai777',
-          repo: 'Fluent-Buddy'
+          owner: DEFAULT_GITHUB_REPO.split('/')[0],
+          repo: DEFAULT_GITHUB_REPO.split('/')[1]
         };
         const pushed = await pushBundledFilesDirectlyToGitHubApi(
           parsedGh.owner,
@@ -732,13 +805,26 @@ export const AppUpdateCard: React.FC = () => {
                   : '🔄 Aktualizacja Aplikacji (GitHub OTA & Auto-Restart)'}
               </h3>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-mono">
-                v{statusData?.version || '3.21.0'} · #{statusData?.git?.commitHash || 'head'}
+                {formatAppVersion({
+                  version: installedInfo?.version || statusData?.version || FALLBACK_VERSION,
+                  build: installedInfo?.build || statusData?.buildNumber || FALLBACK_BUILD,
+                })}
+                {remoteVersion &&
+                remoteVersion !== (installedInfo?.version || statusData?.version)
+                  ? ` → v${remoteVersion}`
+                  : ''}
+                {' · #'}
+                {installedInfo?.commit || statusData?.git?.commitHash || 'head'}
               </span>
               {isUpdateAvailable ? (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 animate-pulse">
                   {isEn
-                    ? `✨ Update available (${pendingUpdateFilesCount} files)`
-                    : `✨ Dostępna aktualizacja (${pendingUpdateFilesCount} plików)`}
+                    ? pendingUpdateFilesCount > 0
+                      ? `✨ Update available (${pendingUpdateFilesCount} files)`
+                      : `✨ New version${remoteVersion ? ` v${remoteVersion}` : ''} available`
+                    : pendingUpdateFilesCount > 0
+                    ? `✨ Dostępna aktualizacja (${pendingUpdateFilesCount} plików)`
+                    : `✨ Dostępna nowa wersja${remoteVersion ? ` v${remoteVersion}` : ''}`}
                 </span>
               ) : (
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">

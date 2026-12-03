@@ -11,6 +11,21 @@ APP_URL="${1:-https://ais-pre-zmkm3usybkxtwbqoxp6lb4-524543330935.europe-west2.r
 MANIFEST_URL="${APP_URL%/}/manifest.webmanifest"
 OUTPUT_DIR="./android-s22-apk"
 
+# Keep the APK version in sync with version.json (single source of truth)
+if [ -f "./version.json" ]; then
+  APP_VERSION="$(node -p "require('./version.json').version")"
+  APP_BUILD="$(node -p "require('./version.json').build")"
+  node -e "
+    const fs = require('fs');
+    const file = 'twa-manifest.json';
+    const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+    m.appVersionName = process.argv[1];
+    m.appVersionCode = Number(process.argv[2]);
+    fs.writeFileSync(file, JSON.stringify(m, null, 2) + '\n');
+  " "$APP_VERSION" "$APP_BUILD"
+  echo "🏷️  Wersja APK: v${APP_VERSION} (build ${APP_BUILD})"
+fi
+
 echo "=================================================================="
 echo "📱 Budowanie pakietu instalacyjnego .APK na Samsung Galaxy S22"
 echo "🌐 Adres aplikacji: ${APP_URL}"

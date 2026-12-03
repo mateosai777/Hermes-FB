@@ -1,5 +1,7 @@
 import express from 'express';
 import http from 'http';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import { GoogleGenAI, Type } from '@google/genai';
 import path from 'path';
 import fs from 'fs';
@@ -30,8 +32,7 @@ import {
   generateGroqChatCompletion
 } from './server/buddy/groq.service';
 import {
-  APP_RELEASE_VERSION,
-  APP_RELEASE_BUILD,
+  readAppRelease,
   generateOtaManifest,
   getGitStatusSummary,
   performGitCommitAndPush,
@@ -39,6 +40,8 @@ import {
 } from './server/otaUpdate.service';
 
 dotenv.config();
+
+const execFileAsync = promisify(execFile);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1374,13 +1377,15 @@ Return ONLY valid JSON matching this structure:
   // 3. App Update & GitHub Status endpoint (/api/app-update/status)
   app.get('/api/app-update/status', async (_req, res) => {
     try {
+      const release = readAppRelease(__dirname);
       const gitStatus = await getGitStatusSummary(__dirname);
       const manifest = await generateOtaManifest(__dirname);
       const apkFile = path.resolve(__dirname, 'public', 'FluentBuddy-Samsung-S22.apk');
       const apkStats = fs.existsSync(apkFile) ? fs.statSync(apkFile) : null;
       return res.json({
-        version: APP_RELEASE_VERSION,
-        buildNumber: APP_RELEASE_BUILD,
+        version: release.version,
+        buildNumber: release.build,
+        releasedAt: release.releasedAt,
         git: gitStatus,
         trackedFilesCount: manifest.files.length,
         builtAt: manifest.builtAt,
@@ -1400,6 +1405,16 @@ Return ONLY valid JSON matching this structure:
   // 4. Push Latest Files & Release to GitHub (/api/app-update/push-github)
   app.post('/api/app-update/push-github', async (req, res) => {
     try {
+      // Every published release bumps the patch version (e.g. v3.21.0 -> v3.21.1)
+      try {
+        await execFileAsync(
+          process.execPath,
+          [path.resolve(__dirname, 'scripts/bump-version.mjs'), 'patch'],
+          { cwd: __dirname, timeout: 20000 }
+        );
+      } catch {
+        // keep current version if the bump script is unavailable
+      }
       const { repoUrl, branch, token, commitMessage } = req.body || {};
       const result = await performGitCommitAndPush(__dirname, {
         repoUrl,
