@@ -5,7 +5,7 @@
  *   2. rebuilds the frontend,
  *   3. regenerates the OTA manifest from dist/,
  *   4. commits everything,
- *   5. pushes to origin + the legacy mirror repo (so old clients can update).
+ *   5. pushes to the canonical repo mateosai777/Hermes-FB (guarded, never a mirror).
  *
  * Usage: node scripts/publish.mjs "commit message"
  */
@@ -48,13 +48,13 @@ run('npx', [
 run('git', ['add', '-A']);
 run('git', ['commit', '-m', `${message} (v${release.version})`]);
 
-// 5. push to origin and to the legacy repo used by older installs
+// 5. push to the single canonical repository (never to any mirror)
+const originUrl = runQuiet('git', ['remote', 'get-url', 'origin']);
+const canonical = /github\.com[:/]mateosai777\/Hermes-FB(\.git)?$/i.test(originUrl);
+if (!canonical) {
+  console.error(`Refusing to publish: origin is "${originUrl}", expected mateosai777/Hermes-FB.`);
+  process.exit(1);
+}
 run('git', ['push', 'origin', 'main']);
 
-const mirrorUrl = runQuiet('git', ['remote', 'get-url', 'mirror']);
-if (!mirrorUrl) {
-  run('git', ['remote', 'add', 'mirror', 'https://github.com/mateosai777/Fluent-Buddy.git']);
-}
-run('git', ['push', 'mirror', 'main', '--force']);
-
-console.log(`\nPublished v${release.version} (build ${release.build}) to origin + mirror.`);
+console.log(`\nPublished v${release.version} (build ${release.build}) to mateosai777/Hermes-FB.`);
