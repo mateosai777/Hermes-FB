@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+/**
+ * Publishes a new release:
+ *   1. bumps the patch version by exactly +1 (3.22.0 -> 3.22.1),
+ *   2. rebuilds the frontend,
+ *   3. regenerates the OTA manifest from dist/,
+ *   4. commits everything,
+ *   5. pushes to the canonical repo mateosai777/SpeakFlow (guarded, never a mirror).
+ *
+ * Usage: node scripts/publish.mjs "commit message"
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const message = process.argv[2] || 'chore(release): publish new build';
+const bumpKind = ['patch', 'minor', 'major'].includes(String(process.argv[3]))
+  ? String(process.argv[3])
+  : 'patch';
+
+const run = (cmd, args, options = {}) => {
+  console.log(`$ ${cmd} ${args.join(' ')}`);
+  execFileSync(cmd, args, { cwd: root, stdio: 'inherit', ...options });
+};
+
+const runQuiet = (cmd, args) => {
+  try {
+    return execFileSync(cmd, args, { cwd: root, encoding: 'utf-8' }).trim();
+  } catch {
+    return '';
+  }
+};
+
+// 1. version bump
+run('node', ['scripts/bump-version.mjs', bumpKind]);
+const release = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf-8'));
+
+// 2. build
+run('npm', ['run', 'build']);
+
+// 3. manifest from the freshly built dist/
+run('npx', [
+  'tsx',
+  '-e',
+  "import { generateOtaManifest } from './server/otaUpdate.service'; generateOtaManifest(process.cwd()).then(m => console.log('manifest', m.version, m.commitHash, m.files.length, 'files'));",
+]);
+
+// 4. commit
+run('git', ['add', '-A']);
+run('git', ['commit', '-m', `${message} (v${release.version})`]);
+
+// 5. push to the single canonical repository (never to any mirror)
+const originUrl = runQuiet('git', ['remote', 'get-url', 'origin']);
+const canonical = /github\.com[:/]mateosai777\/SpeakFlow(\.git)?$/i.test(originUrl);
+if (!canonical) {
+  console.error(`Refusing to publish: origin is "${originUrl}", expected mateosai777/SpeakFlow.`);
+  process.exit(1);
+}
+run('git', ['push', 'origin', 'main']);
+
+console.log(`\nPublished v${release.version} (build ${release.build}) to mateosai777/SpeakFlow.`);
