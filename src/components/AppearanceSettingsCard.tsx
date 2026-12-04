@@ -514,7 +514,7 @@ export const AppearanceSettingsCard: React.FC<AppearanceSettingsCardProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className="w-5 h-5 rounded-full border border-slate-300 shadow-xs"
-                    style={{ backgroundColor: appearance.customPrimaryColor || '#4f46e5' }}
+                    style={{ backgroundColor: appearance.customPrimaryColor || '#0891b2' }}
                   />
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                     RGB / HEX
@@ -562,7 +562,7 @@ export const AppearanceSettingsCard: React.FC<AppearanceSettingsCardProps> = ({
               <div className="flex items-center gap-2 shrink-0">
                 <input
                   type="color"
-                  value={appearance.customPrimaryColor || '#4f46e5'}
+                  value={appearance.customPrimaryColor || '#0891b2'}
                   onChange={e =>
                     updateAppearance({
                       themePreset: 'custom',
@@ -702,7 +702,7 @@ export const AppearanceSettingsCard: React.FC<AppearanceSettingsCardProps> = ({
                   value={
                     appearance.customUserBubbleColor ||
                     appearance.customPrimaryColor ||
-                    '#4f46e5'
+                    '#0891b2'
                   }
                   onChange={e => updateAppearance({ customUserBubbleColor: e.target.value })}
                   className="w-9 h-9 rounded-xl cursor-pointer border border-slate-300 dark:border-slate-700 bg-transparent"

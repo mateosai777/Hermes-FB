@@ -12,7 +12,7 @@ export const TRANSLATIONS = {
     'nav.custom': 'Tematy',
     'nav.settings': 'Ustawienia',
 
-    'header.title.dashboard': 'Fluent Buddy',
+    'header.title.dashboard': 'SpeakFlow',
     'header.title.buddy': 'Rozmowa z AI Buddy',
     'header.title.practice': 'Codzienny Trening',
     'header.title.scenarios': 'Praktyczne Sytuacje',
@@ -291,7 +291,7 @@ export const TRANSLATIONS = {
     'nav.custom': 'Topics',
     'nav.settings': 'Settings',
 
-    'header.title.dashboard': 'Fluent Buddy',
+    'header.title.dashboard': 'SpeakFlow',
     'header.title.buddy': 'Talk with AI Buddy',
     'header.title.practice': 'Daily Practice',
     'header.title.scenarios': 'Real-Life Scenarios',

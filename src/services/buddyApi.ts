@@ -91,7 +91,7 @@ export async function streamMessageToBuddy(
 
   if (isStandaloneAndroidApk()) {
     const systemInstruction = [
-      `You are Fluent Buddy, a warm, encouraging English speaking coach for a Polish learner at CEFR level ${params.settings?.cefrLevel || 'B1'}.`,
+      `You are SpeakFlow, a warm, encouraging English speaking coach for a Polish learner at CEFR level ${params.settings?.cefrLevel || 'B1'}.`,
       params.scenarioContext
         ? `Active scenario: ${params.scenarioContext.title} (${params.scenarioContext.goal}). Target phrases: ${(params.scenarioContext.keyPhrases || []).join(', ')}.`
         : '',

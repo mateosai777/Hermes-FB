@@ -27,7 +27,7 @@ export const DEFAULT_APPEARANCE: AppearanceConfig = {
 
   themePreset: 'indigo',
 
-  customPrimaryColor: '#4f46e5',
+  customPrimaryColor: '#0891b2',
   customBgColor: '',
   customCardBgColor: '',
   customEnglishColor: '',
@@ -87,26 +87,26 @@ export interface ThemeSkinDefinition {
 export const THEME_PRESETS: Record<Exclude<ThemePresetId, 'custom'>, ThemeSkinDefinition> = {
   indigo: {
     id: 'indigo',
-    namePl: 'Klasyczny Indygo',
-    nameEn: 'Classic Indigo',
-    descPl: 'Domyślny motyw FluentBuddy AI',
-    descEn: 'Default FluentBuddy AI theme',
-    primaryHex: '#4f46e5',
-    secondaryHex: '#14b8a6',
-    lightBgHex: '#f8fafc',
-    darkBgHex: '#020617',
+    namePl: 'SpeakFlow (granat + cyan)',
+    nameEn: 'SpeakFlow (navy + cyan)',
+    descPl: 'Domyślny motyw SpeakFlow AI — kolory z logo',
+    descEn: 'Default SpeakFlow AI theme — logo colors',
+    primaryHex: '#0891b2',
+    secondaryHex: '#2dd4bf',
+    lightBgHex: '#f4f7fb',
+    darkBgHex: '#101a29',
     palette: {
-      50: '#eef2ff',
-      100: '#e0e7ff',
-      200: '#c7d2fe',
-      300: '#a5b4fc',
-      400: '#818cf8',
-      500: '#6366f1',
-      600: '#4f46e5',
-      700: '#4338ca',
-      800: '#3730a3',
-      900: '#312e81',
-      950: '#1e1b4b'
+      50: '#ecfeff',
+      100: '#cffafe',
+      200: '#a5f3fc',
+      300: '#67e8f9',
+      400: '#22d3ee',
+      500: '#06b6d4',
+      600: '#0891b2',
+      700: '#0e7490',
+      800: '#155e75',
+      900: '#164e63',
+      950: '#083344'
     }
   },
   emerald: {
@@ -476,7 +476,7 @@ export function applyAppearanceToDocument(appearance: AppearanceConfig, darkMode
   // 1. Apply theme palette (overrides Tailwind v4 --color-indigo-50..950)
   const palette =
     appearance.themePreset === 'custom'
-      ? buildCustomPaletteFromHex(appearance.customPrimaryColor || '#4f46e5')
+      ? buildCustomPaletteFromHex(appearance.customPrimaryColor || '#0891b2')
       : (THEME_PRESETS[appearance.themePreset] || THEME_PRESETS.indigo).palette;
 
   (Object.keys(palette) as unknown as Array<keyof typeof palette>).forEach(shade => {

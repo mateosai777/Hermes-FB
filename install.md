@@ -1,6 +1,6 @@
-# Instrukcja Instalacji i Wdrożenia — Fluent Buddy (AI English Speaking Coach)
+# Instrukcja Instalacji i Wdrożenia — SpeakFlow (AI English Speaking Coach)
 
-Ten dokument opisuje krok po kroku pełną instalację, konfigurację oraz uruchomienie aplikacji **Fluent Buddy** w dwóch środowiskach:
+Ten dokument opisuje krok po kroku pełną instalację, konfigurację oraz uruchomienie aplikacji **SpeakFlow** w dwóch środowiskach:
 1. **Wersja Web (Lokalnie na komputerze, na serwerze VPS / Cloud oraz jako aplikacja Desktop PWA)**
 2. **Wersja na Smartfona (Android oraz iPhone / iPad — instalacja bezpośrednia PWA oraz opcjonalna budowa pakietu `.apk`)**
 
@@ -20,8 +20,8 @@ Przed rozpoczęciem upewnij się, że na komputerze lub serwerze zainstalowane s
 ### 1.2. Pobranie kodu i instalacja zależności
 1. Sklonuj lub rozpakuj pliki projektu do wybranego folderu na dysku:
    ```bash
-   git clone <adres-repozytorium> fluent-buddy
-   cd fluent-buddy
+   git clone <adres-repozytorium> speakflow
+   cd speakflow
    ```
 2. Zainstaluj wszystkie wymagane pakiety npm:
    ```bash
@@ -64,13 +64,13 @@ Dzięki zintegrowanemu manifestowi Web App Manifest i Service Workerowi aplikacj
 1. Otwórz aplikację w przeglądarce **Google Chrome** lub **Microsoft Edge**.
 2. Kliknij zielony przycisk **„Zainstaluj”** w górnym pasku aplikacji (lub ikonę monitora ze strzałką po prawej stronie paska adresu URL przeglądarki).
 3. Potwierdź klikając **„Zainstaluj”**.
-4. Aplikacja **Fluent Buddy** otworzy się we własnym oknie bez paska przeglądarki i utworzy skrót na Pulpicie / w Menu Start / w folderze Aplikacje.
+4. Aplikacja **SpeakFlow** otworzy się we własnym oknie bez paska przeglądarki i utworzy skrót na Pulpicie / w Menu Start / w folderze Aplikacje.
 
 ---
 
 ## Część 2: Instalacja aplikacji na Smartfonie (Android oraz iOS)
 
-Aplikacja **Fluent Buddy** jest w pełni zgodną aplikacją **PWA (Progressive Web App)**. Oznacza to, że po zainstalowaniu na telefonie:
+Aplikacja **SpeakFlow** jest w pełni zgodną aplikacją **PWA (Progressive Web App)**. Oznacza to, że po zainstalowaniu na telefonie:
 - Posiada własną ikonę na ekranie głównym telefonu,
 - Uruchamia się w trybie pełnoekranowym (`standalone`) bez paska adresu przeglądarki,
 - Korzysta z mikrofonu telefonu oraz wbudowanych syntezatorów mowy (TTS).
@@ -84,9 +84,9 @@ Aplikacja **Fluent Buddy** jest w pełni zgodną aplikacją **PWA (Progressive W
 #### Metoda 1 — Przycisk bezpośrednio w aplikacji (Najszybsza)
 1. Otwórz adres URL aplikacji w przeglądarce **Google Chrome** na telefonie z Androidem.
 2. W górnym pasku nawigacyjnym aplikacji kliknij zielony przycisk **„Zainstaluj”** (lub przejdź do zakładki **Ustawienia ⚙** i kliknij wyróżnioną kartę **„Zainstaluj aplikację na telefonie”**).
-3. Na ekranie pojawi się systemowe okno Androida z pytaniem **„Zainstalować aplikację Fluent Buddy?”**.
+3. Na ekranie pojawi się systemowe okno Androida z pytaniem **„Zainstalować aplikację SpeakFlow?”**.
 4. Stuknij **„Zainstaluj”**.
-5. Po kilku sekundach ikona **Fluent Buddy** pojawi się na ekranie głównym oraz w szufladzie aplikacji Twojego telefonu (identycznie jak aplikacja ze Sklepu Play).
+5. Po kilku sekundach ikona **SpeakFlow** pojawi się na ekranie głównym oraz w szufladzie aplikacji Twojego telefonu (identycznie jak aplikacja ze Sklepu Play).
 
 #### Metoda 2 — Przez menu przeglądarki Chrome
 1. Otwórz aplikację w przeglądarce **Chrome** na Androidzie.
@@ -104,7 +104,7 @@ Na urządzeniach Apple instalacja PWA odbywa się przez systemową przeglądark�
 3. Stuknij ikonę **Udostępnij** (kwadrat ze strzałką skierowaną w górę) znajdującą się na dolnym pasku narzędzi Safari.
 4. Przewiń listę opcji w dół i wybierz **„Do ekranu początkowego”** (*Add to Home Screen*).
 5. W prawym górnym rogu stuknij **„Dodaj”** (*Add*).
-6. Ikona **Fluent Buddy** pojawi się na ekranie początkowym iPhone'a i po otwarciu będzie działać na pełnym ekranie jako osobna aplikacja.
+6. Ikona **SpeakFlow** pojawi się na ekranie początkowym iPhone'a i po otwarciu będzie działać na pełnym ekranie jako osobna aplikacja.
 
 ---
 
@@ -114,7 +114,7 @@ Jeśli chcesz uzyskać fizyczny plik instalacyjny **`.apk`** (np. do ręcznego p
 
 #### Sposób A — Graficzny generator PWABuilder (bez instalacji narzędzi)
 1. Wejdź na stronę [https://www.pwabuilder.com](https://www.pwabuilder.com).
-2. Wklej publiczny adres HTTPS swojej aplikacji **Fluent Buddy** i kliknij **Start**.
+2. Wklej publiczny adres HTTPS swojej aplikacji **SpeakFlow** i kliknij **Start**.
 3. Kliknij **Package for stores** -> wybierz **Android** -> kliknij **Download Package**.
 4. Otrzymasz gotowy, podpisany plik **`.apk`** (oraz `.aab`), który możesz skopiować na telefon z Androidem i zainstalować jednym kliknięciem.
 

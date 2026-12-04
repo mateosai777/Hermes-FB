@@ -106,7 +106,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   const polylinePoints = plotted.map(p => `${p.x},${p.y}`).join(' ');
   const strokeColor =
     trendMetric === 'score'
-      ? '#4f46e5'
+      ? '#0891b2'
       : trendMetric === 'wpm'
       ? '#0d9488'
       : '#e11d48';

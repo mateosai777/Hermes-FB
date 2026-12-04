@@ -1,40 +1,40 @@
 {
-  "version": "3.23.0",
-  "buildNumber": 325,
-  "builtAt": "2026-12-03T20:45:36.279Z",
-  "commitHash": "ab70d86",
-  "githubRepo": "mateosai777/Hermes-FB",
+  "version": "3.24.0",
+  "buildNumber": 326,
+  "builtAt": "2026-12-04T19:49:36.596Z",
+  "commitHash": "56c8eb5",
+  "githubRepo": "mateosai777/SpeakFlow",
   "githubBranch": "main",
   "files": [
     {
-      "path": "FluentBuddy-Instalator-Android.html",
-      "sha256": "5ee42b82ff7f967442dc735760b7298ddab489e0bc6ce6f7c128ed93d17e919f",
-      "size": 3202
+      "path": "SpeakFlow-Instalator-Android.html",
+      "sha256": "d7e3ef071a76282404c93bc14c47a1d9cfcc2bf575c8717cb512352f0f2a41e6",
+      "size": 3192
     },
     {
       "path": "apple-touch-icon.png",
-      "sha256": "462c71ef4c8c707c6fa726c151167cb182670e09ec48a64f9118a795ffc151a7",
-      "size": 1844
+      "sha256": "7364a7f008828ee88aa1e14e39e457f106267f7748539c066c6e96bf0a0ffeb7",
+      "size": 11064
     },
     {
-      "path": "assets/AnalyticsView-C50hkpQv.js",
-      "sha256": "f188b7a6c8dfedba9903ce8cadef4f3b011f821f6be312a46710faf014a95743",
+      "path": "assets/AnalyticsView-BQl5fiyt.js",
+      "sha256": "ee7fce6aa27e0002443e0c28694883ae18fcf7a71db9d5f2703871088562ce9a",
       "size": 42808
     },
     {
-      "path": "assets/CustomTopicsView-hD-GQ_lr.js",
-      "sha256": "b66d21cdc47e30c06658cb13d0c285666f2c4bcaec2d3a5cb7fafcbcd008d83c",
+      "path": "assets/CustomTopicsView-CozOICKc.js",
+      "sha256": "d0f3348c96c493dd9d3585fb7dc99f986562ef6b3355e10d1ced5bda2d777e4c",
       "size": 8606
     },
     {
-      "path": "assets/ScenariosView-Ckf0BD_q.js",
-      "sha256": "2f6b2c633365c6a9c61315276947bf3af91cde93c129263710fd309b23068d4e",
+      "path": "assets/ScenariosView-B5IE8DuB.js",
+      "sha256": "b8859b7a230d417b6040d813e5a5e54a5b7c1df08b789734af12c0bf42445088",
       "size": 21009
     },
     {
-      "path": "assets/SettingsView-BVX0vU1v.js",
-      "sha256": "2f89db3882a30e2f8caf6bfc2653e62182c9b8af66da29b7116314f93436a06a",
-      "size": 141393
+      "path": "assets/SettingsView-UnHmYgXf.js",
+      "sha256": "c9431fc98f06b7224a3024dfbb55ad540d1d60aab1d91ff3efb541575430a18d",
+      "size": 141373
     },
     {
       "path": "assets/aistudio/Paste_November_27__2026_-_11_50AM_b560fd97",
@@ -52,44 +52,44 @@
       "size": 9001
     },
     {
-      "path": "assets/index-CzCeNDSV.js",
-      "sha256": "d4ece9936c58368129fc090e921c25cfdf114f531c2e59df2928e559f70175e0",
-      "size": 840997
+      "path": "assets/index-BiYK6XT4.js",
+      "sha256": "750b1657d7cd11df145ce7eac9fcd002d7ebbc3c6e9aca842eaa516b7a879740",
+      "size": 840914
     },
     {
-      "path": "assets/index-DZGjw5zT.css",
-      "sha256": "d2c28d37888681b696ad5d452b1c1e6fd6271bfd961676b289603d5b2aefe5d2",
-      "size": 122773
+      "path": "assets/index-Br8hAy2I.css",
+      "sha256": "e61b42b23733d4e9b3530cb7a9cdf1d5bcf82dcec7b5656b239b8b6a3fdaea88",
+      "size": 122709
     },
     {
       "path": "icon.svg",
-      "sha256": "c632e143c1b4f171bacd185f0728a72705bd8f33f5e3f796d8e9a438e1ac9252",
-      "size": 480
+      "sha256": "7caf87913d33c1a7b187797a41c9cad8b656fe4775109740738625716fc8e233",
+      "size": 44452
     },
     {
       "path": "index.html",
-      "sha256": "b28773b683c24cfb1c367eca614d28ab48759124b19fd6e78b0645f4eec931e9",
-      "size": 1594
+      "sha256": "72e94dbb5debabd0479040b3e5085c65ec55a975203deceb87437b33fd06449c",
+      "size": 1586
     },
     {
       "path": "manifest.webmanifest",
-      "sha256": "fa067052dba331d260c75363e9db8ae239a72b5fa146eaa548b8179936fcc952",
-      "size": 1624
+      "sha256": "8e6aced9f0c41839a756770f65c0e43cc364b6c3ed480bc6c63449841ec64301",
+      "size": 1619
     },
     {
       "path": "pwa-192x192.png",
-      "sha256": "3355b26929fc433b4e32b558f23aa5df7ec8b50b93e04c46560445632eaf1532",
-      "size": 2026
+      "sha256": "beab99270f1287102d34ae0716bea5fafefacbe7bddaf84a2626a1fdd46aa96d",
+      "size": 11804
     },
     {
       "path": "pwa-512x512.png",
-      "sha256": "bd4b5bf33fbf636c1863fed057608f89af8bc1ec94ebd9e91d44cb1f4aad4926",
-      "size": 8532
+      "sha256": "12e3eef8adefdd66a2acc5e3ebd0a6fa3216e8c98718e06ccf757713038d9c3c",
+      "size": 33771
     },
     {
       "path": "pwa-maskable-512x512.png",
-      "sha256": "c3e9986ce78fd08374bb7de48b33a2a8ef4d8e5bcd6b1653cc0427bd09fdfa6c",
-      "size": 8478
+      "sha256": "709820ea168bffb72ba1a49e605a220d73a47d9342cf000d8502b1dabdcd0451",
+      "size": 33621
     },
     {
       "path": "registerSW.js",
@@ -108,13 +108,13 @@
     },
     {
       "path": "sw.js",
-      "sha256": "d367eb3be76d75da95bd3d321a614dd9fceafc29db367c341b1c71729c88e4a4",
-      "size": 1821
+      "sha256": "624c8efbe44b139cabaf94b1acd266fdce8159f93cf4f7972c2bd69859698a6d",
+      "size": 1819
     },
     {
       "path": "twa-manifest.json",
-      "sha256": "73bd51c50fb1df3750096db9623563f5e5fc4f57182132c4d77019b2c8fccc1b",
-      "size": 2697
+      "sha256": "506446bfdde5d8538eaa8677f1fba8e4693bb5dbd3f375c996c97ed87cb059b0",
+      "size": 2692
     },
     {
       "path": "workbox-9c191d2f.js",

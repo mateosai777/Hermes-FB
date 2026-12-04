@@ -94,18 +94,18 @@ export const AndroidInstallCard: React.FC = () => {
               <div className="space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold uppercase tracking-wider">
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>FluentBuddy-Android.apk · {appVersionLabel || 'v3.22.1'} · ~1,9 MB</span>
+                  <span>SpeakFlow-Android.apk · {appVersionLabel || 'v3.22.1'} · ~1,9 MB</span>
                 </div>
                 <p className="text-xs sm:text-sm font-bold text-white leading-relaxed">
                   {isEn
-                    ? 'Go to the Settings tab in the app → at the top in the green card click "⬇️ Download .APK file (1.8 MB)" (saved as FluentBuddy-Android.apk).'
-                    : 'Wejdź w aplikacji w zakładkę Ustawienia → na górze w zielonej karcie kliknij „⬇️ Pobierz plik .APK (1,8 MB)” (plik zapisze się jako FluentBuddy-Android.apk).'}
+                    ? 'Go to the Settings tab in the app → at the top in the green card click "⬇️ Download .APK file (1.8 MB)" (saved as SpeakFlow-Android.apk).'
+                    : 'Wejdź w aplikacji w zakładkę Ustawienia → na górze w zielonej karcie kliknij „⬇️ Pobierz plik .APK (1,8 MB)” (plik zapisze się jako SpeakFlow-Android.apk).'}
                 </p>
               </div>
 
               <a
                 href="/api/download/android-apk"
-                download="FluentBuddy-Android.apk"
+                download="SpeakFlow-Android.apk"
                 className="px-5 py-3.5 rounded-2xl bg-white text-emerald-800 hover:bg-emerald-50 font-extrabold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2 shrink-0 transition-all"
               >
                 <Download className="w-4 h-4 shrink-0" />

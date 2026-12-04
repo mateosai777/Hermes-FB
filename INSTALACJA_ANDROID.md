@@ -5,7 +5,7 @@ Aplikacja działa na **każdym telefonie z Androidem** (min. Android 8 / API 26)
 ## Instalacja pliku .APK
 
 1. Wejdź w aplikacji w zakładkę **Ustawienia**.
-2. W karcie **Instalacja na Android (APK)** kliknij **„⬇️ Pobierz plik .APK”** — plik zapisze się jako `FluentBuddy-Android.apk`.
+2. W karcie **Instalacja na Android (APK)** kliknij **„⬇️ Pobierz plik .APK”** — plik zapisze się jako `SpeakFlow-Android.apk`.
 3. Otwórz pobrany plik na telefonie.
 4. Jeśli system zapyta o zgodę, zezwól na instalację z nieznanych źródeł i kliknij **„Zainstaluj”**.
 

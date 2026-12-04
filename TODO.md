@@ -1,9 +1,9 @@
-# TODO.md – Pełny Kontekst, Historia Zmian i Architektura Fluent Buddy
+# TODO.md – Pełny Kontekst, Historia Zmian i Architektura SpeakFlow
 
 > **Ostatnia aktualizacja:** `2026-12-02 02:02`  
 > **Punkt przywracania (Backup archiwum przed Etapem 19):** `/backups/fluent_buddy_backup_2026-12-02_01-38.tar.gz` (instrukcja przywrócenia 1 komendą w [`/BACKUP_2026-12-02_01-38.md`](./BACKUP_2026-12-02_01-38.md))
 
-Dokument zawiera kompletny zapis krok po kroku wszystkich zrealizowanych etapów budowy aplikacji **Fluent Buddy – AI English Speaking Coach**, listę wdrożonych zmian architektonicznych, mapę plików oraz plan dalszego rozwoju.
+Dokument zawiera kompletny zapis krok po kroku wszystkich zrealizowanych etapów budowy aplikacji **SpeakFlow – AI English Speaking Coach**, listę wdrożonych zmian architektonicznych, mapę plików oraz plan dalszego rozwoju.
 > **Dokumenty identyfikacyjne dla AI i programistów:** Zobacz również **[`/CLAUDE.md`](./CLAUDE.md)** (instrukcje dla Claude AI i asystentów kodujących), **[`/PROJECT_IDENTITY.md`](./PROJECT_IDENTITY.md)** (pełna specyfikacja techniczna wszystkich plików, funkcji, endpointów API i algorytmów) oraz **[`/BACKUP_2026-12-02_01-38.md`](./BACKUP_2026-12-02_01-38.md)** (instrukcja powrotu do kopii zapasowej).
 
 ---

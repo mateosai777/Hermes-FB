@@ -1,5 +1,5 @@
 /**
- * Native Android WebView Bridge for FluentBuddy-Samsung-S22.apk
+ * Native Android WebView Bridge for SpeakFlow-Android.apk
  * Bridges window.speechSynthesis -> android.speech.tts.TextToSpeech
  * and window.SpeechRecognition -> android.speech.SpeechRecognizer
  * when running inside the compiled native Android APK.

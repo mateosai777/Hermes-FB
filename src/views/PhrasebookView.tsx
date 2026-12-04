@@ -468,7 +468,7 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `fluent-buddy-phrasebook-${showAllLevels ? 'all' : effectiveLevel}-${todayKey}.csv`;
+    a.download = `speakflow-phrasebook-${showAllLevels ? 'all' : effectiveLevel}-${todayKey}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

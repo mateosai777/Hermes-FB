@@ -1,6 +1,6 @@
 # CLAUDE.md — Instrukcje Architektoniczne i Kontekst Kontynuacji dla Claude AI / Asystentów AI
 
-> **Projekt:** Fluent Buddy – AI English Speaking Coach  
+> **Projekt:** SpeakFlow – AI English Speaking Coach  
 > **Wersja architektury:** `v3.19` (Stan na: `2026-12-02 02:02`)  
 > **Punkt przywracania (Backup archiwum przed Etapem 19):** `/backups/fluent_buddy_backup_2026-12-02_01-38.tar.gz` (instrukcja przywrócenia 1 komendą w `/BACKUP_2026-12-02_01-38.md`)  
 > **Przeznaczenie pliku:** Ten plik jest głównym punktem startowym dla **Claude AI (Claude Code / Sonnet / Opus)**, **Google AI Studio Build** oraz każdego innego inżyniera lub agenta AI po wyczyszczeniu kontekstu rozmowy (compaction / nowa sesja). Przeczytaj go w całości przed edycją jakiegokolwiek pliku.

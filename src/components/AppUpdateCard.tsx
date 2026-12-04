@@ -959,8 +959,8 @@ export const AppUpdateCard: React.FC = () => {
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 {isEn
-                  ? 'Provide your GitHub repository (e.g. username/fluent-buddy) and optional Personal Access Token to push every build directly to GitHub and pull OTA updates from it.'
-                  : 'Podaj adres swojego repozytorium GitHub (np. twoj-login/fluent-buddy) oraz opcjonalny token PAT (do wysyłania zmian git push), aby aplikacja pobierała aktualizacje prosto z Twojego GitHuba.'}
+                  ? 'Provide your GitHub repository (e.g. username/speakflow) and optional Personal Access Token to push every build directly to GitHub and pull OTA updates from it.'
+                  : 'Podaj adres swojego repozytorium GitHub (np. twoj-login/speakflow) oraz opcjonalny token PAT (do wysyłania zmian git push), aby aplikacja pobierała aktualizacje prosto z Twojego GitHuba.'}
               </p>
             </div>
 
@@ -980,7 +980,7 @@ export const AppUpdateCard: React.FC = () => {
                 type="text"
                 value={githubRepo}
                 onChange={e => setGithubRepo(e.target.value)}
-                placeholder="np. mateusz/fluent-buddy"
+                placeholder="np. mateusz/speakflow"
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-indigo-600"
               />
             </div>

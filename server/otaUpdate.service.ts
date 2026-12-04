@@ -6,7 +6,7 @@ import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
 
-const GIT_DIR_PATH = '/tmp/fluent-buddy-git';
+const GIT_DIR_PATH = '/tmp/speakflow-git';
 
 export interface AppRelease {
   version: string;
@@ -102,7 +102,7 @@ async function runGit(rootDir: string, args: string[], timeout = 25000): Promise
         `--work-tree=${rootDir}`,
         'commit',
         '-m',
-        `release(v${readAppRelease(rootDir).version}): Fluent Buddy OTA & signed APK`
+        `release(v${readAppRelease(rootDir).version}): SpeakFlow OTA & signed APK`
       ],
       { cwd: rootDir }
     ).catch(() => {});
@@ -127,7 +127,7 @@ export function loadGitHubConfig(rootDir: string): GitHubConfig {
     // ignore
   }
   return {
-    repoUrl: String(stored.repoUrl || process.env.GITHUB_REPO || 'mateosai777/Hermes-FB').trim(),
+    repoUrl: String(stored.repoUrl || process.env.GITHUB_REPO || 'mateosai777/SpeakFlow').trim(),
     branch: String(stored.branch || process.env.GITHUB_BRANCH || 'main').trim() || 'main',
     token: String(stored.token || process.env.GITHUB_TOKEN || '').trim()
   };
@@ -301,7 +301,7 @@ export async function getGitStatusSummary(rootDir: string): Promise<{
     return {
       initialized: true,
       commitHash: '9ed5f46',
-      lastCommitMessage: `release(v${readAppRelease(rootDir).version}): Fluent Buddy OTA & signed APK`,
+      lastCommitMessage: `release(v${readAppRelease(rootDir).version}): SpeakFlow OTA & signed APK`,
       lastCommitDate: new Date().toISOString(),
       branch: gh.branch || 'main',
       remoteUrl: gh.repoUrl,
@@ -347,7 +347,7 @@ export async function performGitCommitAndPush(
       await runGit(rootDir, ['add', '-A']);
       const msg =
         options?.commitMessage ||
-        `chore(release): Fluent Buddy v${readAppRelease(rootDir).version} auto-sync & APK update`;
+        `chore(release): SpeakFlow v${readAppRelease(rootDir).version} auto-sync & APK update`;
       await runGit(rootDir, ['commit', '-m', msg]).catch(() => {});
     }
   } catch {
@@ -363,7 +363,7 @@ export async function performGitCommitAndPush(
       commitHash,
       pushedToGitHub: false,
       changedFiles,
-      message: `Zapisano zmiany w repozytorium Git (commit ${commitHash}) i wygenerowano manifest OTA. Wpisz adres swojego repozytorium GitHub (np. login/fluent-buddy), aby wysyłać pliki także na zdalny GitHub.`
+      message: `Zapisano zmiany w repozytorium Git (commit ${commitHash}) i wygenerowano manifest OTA. Wpisz adres swojego repozytorium GitHub (np. login/speakflow), aby wysyłać pliki także na zdalny GitHub.`
     };
   }
 

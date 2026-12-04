@@ -1,6 +1,6 @@
-# PROJECT_IDENTITY.md — Pełna Specyfikacja Techniczna, Katalog Funkcji i Plan Aplikacji Fluent Buddy
+# PROJECT_IDENTITY.md — Pełna Specyfikacja Techniczna, Katalog Funkcji i Plan Aplikacji SpeakFlow
 
-> **Nazwa aplikacji:** Fluent Buddy – AI English Speaking Coach  
+> **Nazwa aplikacji:** SpeakFlow – AI English Speaking Coach  
 > **Identyfikator Apletu (Applet ID):** `a29ff582-22cd-4735-bce4-1c4fa047887d`  
 > **Wersja specyfikacji:** `v3.19`  
 > **Ostatnia aktualizacja:** `2026-12-02 02:02`  
@@ -30,7 +30,7 @@
 
 | Parametr | Wartość / Specyfikacja |
 | :--- | :--- |
-| **Nazwa produktu** | **Fluent Buddy – AI English Speaking Coach** |
+| **Nazwa produktu** | **SpeakFlow – AI English Speaking Coach** |
 | **Główny cel biznesowy** | Nauka płynnego, naturalnego mówienia po angielsku (poziomy CEFR `A1`–`C2`) bez tłumaczenia w głowie, z możliwością wtrącania polskich słów podczas rozmowy (*Gentle Word Recovery PL→EN* + mikro-drille *Say It Right*), treningiem *Shadowing WPM*, inteligentnymi powtórkami SRS (baza 650 zwrotów), Symulatorem Egzaminu Ustnego na Czas (IELTS / FCE / Job Interview STAR), 40 scenariuszami ról oraz raportem egzaminacyjnym z Radarem Bogactwa Słownictwa CEFR. |
 | **Architektura uruchomieniowa** | Full-Stack Single-Port Node.js (`server.ts` na porcie `3000`): Express 4 obsługuje trasy `/api/*`, a w trybie deweloperskim montuje `vite.middlewares` (w produkcji serwuje katalog `dist/`). |
 | **Frontend Stack** | React `19.0.0`, TypeScript `5.8`, Vite `6.2`, Tailwind CSS `4.1` (`@tailwindcss/vite`), `lucide-react` (ikony), `vite-plugin-pwa` (Progressive Web App). |

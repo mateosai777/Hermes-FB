@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Reproducible Native Android APK Builder for Fluent Buddy (Samsung Galaxy S22 / Android 8.0-15)
+# Reproducible Native Android APK Builder for SpeakFlow (Samsung Galaxy S22 / Android 8.0-15)
 # Automatically installs OpenJDK 17 + Android SDK 34 if missing in the container,
-# compiles Vite dist/ bundle, generates ota-manifest.json, builds & signs FluentBuddy-Samsung-S22.apk,
+# compiles Vite dist/ bundle, generates ota-manifest.json, builds & signs SpeakFlow-Android.apk,
 # and commits/pushes the release to Git / GitHub.
 
 SDK="${ANDROID_SDK_ROOT:-/tmp/android-sdk}"
@@ -80,7 +80,7 @@ done
 
 echo "3/6 Packaging production web assets..."
 cp -r dist/* "$WORK/assets/www/"
-rm -f "$WORK/assets/www/"*.apk "$WORK/assets/www/FluentBuddy-Instalator-Samsung-S22.html"
+rm -f "$WORK/assets/www/"*.apk "$WORK/assets/www/SpeakFlow-Instalator-Samsung-S22.html"
 
 echo "4/6 Compiling & linking Android resources (aapt2)..."
 "$BT/aapt2" compile --dir "$WORK/res" -o "$WORK/compiled-res.zip"
@@ -112,7 +112,7 @@ if [ ! -f "$WORK/fluentbuddy-s22.keystore" ]; then
     -alias fluentbuddy \
     -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass fluentbuddy2026 -keypass fluentbuddy2026 \
-    -dname "CN=FluentBuddy, OU=Android, O=FluentBuddy, L=Warsaw, C=PL"
+    -dname "CN=SpeakFlow, OU=Android, O=SpeakFlow, L=Warsaw, C=PL"
 fi
 
 "$BT/apksigner" sign \
@@ -123,10 +123,10 @@ fi
   --v1-signing-enabled true \
   --v2-signing-enabled true \
   --v3-signing-enabled true \
-  --out public/FluentBuddy-Samsung-S22.apk \
+  --out public/SpeakFlow-Android.apk \
   "$WORK/aligned.apk"
 
-cp public/FluentBuddy-Samsung-S22.apk android-apk/FluentBuddy-Samsung-S22.apk
-cp public/FluentBuddy-Samsung-S22.apk dist/FluentBuddy-Samsung-S22.apk
-"$BT/apksigner" verify --verbose public/FluentBuddy-Samsung-S22.apk
-ls -lh public/FluentBuddy-Samsung-S22.apk
+cp public/SpeakFlow-Android.apk android-apk/SpeakFlow-Android.apk
+cp public/SpeakFlow-Android.apk dist/SpeakFlow-Android.apk
+"$BT/apksigner" verify --verbose public/SpeakFlow-Android.apk
+ls -lh public/SpeakFlow-Android.apk

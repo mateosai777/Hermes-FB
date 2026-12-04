@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # Skrypt automatycznego budowania pliku instalacyjnego .APK dla Samsung Galaxy S22
-# Aplikacja: Fluent Buddy – AI English Speaking Coach (v3.19.0)
+# Aplikacja: SpeakFlow – AI English Speaking Coach (v3.19.0)
 # Docelowa architektura S22: Android 13/14/15 (One UI 5/6/7, ARM64-v8a, minSdk 26)
 # ==============================================================================
 
@@ -44,14 +44,14 @@ cd "${OUTPUT_DIR}"
 echo "➡️ Krok 1/2: Aktualizacja projektu Android TWA z pliku twa-manifest.json..."
 npx @bubblewrap/cli update --manifest="./twa-manifest.json"
 
-echo "➡️ Krok 2/2: Kompilacja i podpisywanie pliku FluentBuddy-S22.apk..."
+echo "➡️ Krok 2/2: Kompilacja i podpisywanie pliku SpeakFlow-S22.apk..."
 npx @bubblewrap/cli build
 
 if [ -f "app-release-signed.apk" ]; then
-  cp app-release-signed.apk ../FluentBuddy-Samsung-S22.apk
+  cp app-release-signed.apk ../SpeakFlow-Android.apk
   echo "=================================================================="
   echo "✅ GOTOWE! Plik instalacyjny na Samsung Galaxy S22 został utworzony:"
-  echo "📦 $(pwd)/../FluentBuddy-Samsung-S22.apk"
+  echo "📦 $(pwd)/../SpeakFlow-Android.apk"
   echo "📲 Prześlij plik na telefon S22 (przez USB, Google Drive lub Quick Share)"
   echo "   i kliknij go w aplikacji 'Moje pliki' (My Files) na telefonie."
   echo "=================================================================="

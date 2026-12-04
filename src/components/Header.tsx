@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Sparkles, Moon, Sun, Settings as SettingsIcon, ChevronDown } from 'lucide-react';
+import { Moon, Sun, Settings as SettingsIcon, ChevronDown } from 'lucide-react';
 import { UserPreferences, EnglishLevel } from '../types';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { TranslationKey } from '../i18n/translations';
@@ -82,17 +82,11 @@ export const Header: React.FC<HeaderProps> = ({
         onClick={() => onTabChange('dashboard')}
         className="flex items-center gap-2 min-w-0 cursor-pointer text-left"
       >
-        <div className={`${logoSizeClass} rounded-xl bg-gradient-to-tr from-indigo-600 to-teal-500 flex items-center justify-center text-white shadow-sm shrink-0`}>
-          <Sparkles
-            className={
-              menuSize === 'large'
-                ? 'w-5 h-5'
-                : menuSize === 'small'
-                ? 'w-3 h-3'
-                : 'w-4 h-4'
-            }
-          />
-        </div>
+        <img
+          src="/icon.svg"
+          alt="SpeakFlow"
+          className={`${logoSizeClass} rounded-xl object-cover shadow-sm shrink-0`}
+        />
         <h1 className={`${titleSizeClass} font-bold tracking-tight text-slate-900 dark:text-white truncate whitespace-nowrap`}>
           {t(titleKey)}
         </h1>

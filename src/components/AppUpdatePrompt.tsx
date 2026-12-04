@@ -133,7 +133,7 @@ export const AppUpdatePrompt: React.FC = () => {
                   {isEn ? 'New version available' : 'Dostępna nowa wersja aplikacji'}
                 </h3>
                 <p className="text-[11px] text-white/80 mt-0.5">
-                  {isEn ? 'Fluent Buddy update is ready to install' : 'Aktualizacja Fluent Buddy jest gotowa do instalacji'}
+                  {isEn ? 'SpeakFlow update is ready to install' : 'Aktualizacja SpeakFlow jest gotowa do instalacji'}
                 </p>
               </div>
             </div>

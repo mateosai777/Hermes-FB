@@ -5,7 +5,7 @@
  *   2. rebuilds the frontend,
  *   3. regenerates the OTA manifest from dist/,
  *   4. commits everything,
- *   5. pushes to the canonical repo mateosai777/Hermes-FB (guarded, never a mirror).
+ *   5. pushes to the canonical repo mateosai777/SpeakFlow (guarded, never a mirror).
  *
  * Usage: node scripts/publish.mjs "commit message"
  */
@@ -16,6 +16,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const message = process.argv[2] || 'chore(release): publish new build';
+const bumpKind = ['patch', 'minor', 'major'].includes(String(process.argv[3]))
+  ? String(process.argv[3])
+  : 'patch';
 
 const run = (cmd, args, options = {}) => {
   console.log(`$ ${cmd} ${args.join(' ')}`);
@@ -30,8 +33,8 @@ const runQuiet = (cmd, args) => {
   }
 };
 
-// 1. version +1
-run('node', ['scripts/bump-version.mjs', 'patch']);
+// 1. version bump
+run('node', ['scripts/bump-version.mjs', bumpKind]);
 const release = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf-8'));
 
 // 2. build
@@ -50,11 +53,11 @@ run('git', ['commit', '-m', `${message} (v${release.version})`]);
 
 // 5. push to the single canonical repository (never to any mirror)
 const originUrl = runQuiet('git', ['remote', 'get-url', 'origin']);
-const canonical = /github\.com[:/]mateosai777\/Hermes-FB(\.git)?$/i.test(originUrl);
+const canonical = /github\.com[:/]mateosai777\/SpeakFlow(\.git)?$/i.test(originUrl);
 if (!canonical) {
-  console.error(`Refusing to publish: origin is "${originUrl}", expected mateosai777/Hermes-FB.`);
+  console.error(`Refusing to publish: origin is "${originUrl}", expected mateosai777/SpeakFlow.`);
   process.exit(1);
 }
 run('git', ['push', 'origin', 'main']);
 
-console.log(`\nPublished v${release.version} (build ${release.build}) to mateosai777/Hermes-FB.`);
+console.log(`\nPublished v${release.version} (build ${release.build}) to mateosai777/SpeakFlow.`);

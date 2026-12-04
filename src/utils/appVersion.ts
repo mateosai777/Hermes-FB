@@ -12,7 +12,7 @@
 export const FALLBACK_APP_VERSION = '3.21.0';
 export const FALLBACK_APP_BUILD = 321;
 
-export const DEFAULT_GITHUB_REPO = 'mateosai777/Hermes-FB';
+export const DEFAULT_GITHUB_REPO = 'mateosai777/SpeakFlow';
 export const DEFAULT_GITHUB_BRANCH = 'main';
 
 /**
@@ -20,7 +20,7 @@ export const DEFAULT_GITHUB_BRANCH = 'main';
  * until every installed client has migrated, otherwise OTA keeps reinstalling
  * the old release.
  */
-export const LEGACY_GITHUB_REPOS = ['mateosai777/Fluent-Buddy'];
+export const LEGACY_GITHUB_REPOS = ['mateosai777/Fluent-Buddy', 'mateosai777/Hermes-FB'];
 
 /** Normalizes a configured repo and migrates legacy names to the current one. */
 export function migrateLegacyRepo(repo: string | undefined | null): string {

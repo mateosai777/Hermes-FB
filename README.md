@@ -1,6 +1,6 @@
-# Fluent Buddy – AI English Speaking Coach
+# SpeakFlow – AI English Speaking Coach
 
-**Fluent Buddy** to aplikacja webowa i mobilna (PWA) do nauki płynnego mówienia po angielsku bez tłumaczenia w głowie. Architektura aplikacji rozdziela **szybki silnik konwersacji głosowej na żywo (`/api/buddy/chat/stream`)** od **asynchronicznego analityka językowego (`/api/buddy/analyze`)** oraz **trwałej pamięci użytkownika (`fluent-buddy-memory-v1`)**, dzięki czemu analiza gramatyczna nigdy nie spowalnia odpowiedzi głosowych.
+**SpeakFlow** to aplikacja webowa i mobilna (PWA) do nauki płynnego mówienia po angielsku bez tłumaczenia w głowie. Architektura aplikacji rozdziela **szybki silnik konwersacji głosowej na żywo (`/api/buddy/chat/stream`)** od **asynchronicznego analityka językowego (`/api/buddy/analyze`)** oraz **trwałej pamięci użytkownika (`fluent-buddy-memory-v1`)**, dzięki czemu analiza gramatyczna nigdy nie spowalnia odpowiedzi głosowych.
 
 Na ekranie rozmowy czat startuje **bez sztucznego powitania** — o aktywnym stylu informuje bezpośrednio nagłówek przy awatarze, np. **`AI Buddy (Friendly)`**, który możesz w każdej chwili przełączyć na inną osobowość lub nadpisać własnym promptem.
 
@@ -33,7 +33,7 @@ Na ekranie rozmowy czat startuje **bez sztucznego powitania** — o aktywnym sty
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                    FLUENT BUDDY (React 19 + Express)                    │
+│                    SPEAKFLOW (React 19 + Express)                    │
 ├───────────────────────────────────┬─────────────────────────────────────┤
 │   1. HYBRYDOWY SILNIK ROZMOWY     │   2. ASYNCHRONICZNY ANALYST &       │
 │      Groq LPU <-> Google Gemini   │      RADAR SŁOWNICTWA CEFR / IELTS  │
@@ -99,7 +99,7 @@ Aby dostosować aplikację dokładnie do swojego stylu nauki, przejdź do zakła
 
 ## 3. Prompt Settings – Jak działa i jak spersonalizować Prompt dla AI Buddy
 
-System promptów w Fluent Buddy działa **dwuwarstwowo** (`server/buddy/buddy.prompt.ts`), aby własny prompt użytkownika nigdy nie wyłączał przełączników z panelu **Buddy Settings**.
+System promptów w SpeakFlow działa **dwuwarstwowo** (`server/buddy/buddy.prompt.ts`), aby własny prompt użytkownika nigdy nie wyłączał przełączników z panelu **Buddy Settings**.
 
 ### Jak działają dwie warstwy promptu?
 

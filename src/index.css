@@ -2,16 +2,38 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* SpeakFlow brand palette derived from the logo:
+   coral #FF6B4A -> cyan #38BDF8 -> mint #2DD4BF on navy #1A2536.
+   Remapping the indigo scale shifts every primary control to the brand cyan
+   without touching component markup. */
+@theme {
+  --color-indigo-50: #ecfeff;
+  --color-indigo-100: #cffafe;
+  --color-indigo-200: #a5f3fc;
+  --color-indigo-300: #67e8f9;
+  --color-indigo-400: #22d3ee;
+  --color-indigo-500: #06b6d4;
+  --color-indigo-600: #0891b2;
+  --color-indigo-700: #0e7490;
+  --color-indigo-800: #155e75;
+  --color-indigo-900: #164e63;
+  --color-indigo-950: #083344;
+}
+
 :root {
   --fb-english-size: 18px;
   --fb-translation-size: 14px;
   --fb-example-size: 13px;
   --fb-chat-size: 14px;
-  --fb-app-bg: #f8fafc;
+  --fb-app-bg: #f4f7fb;
+  --fb-brand-coral: #ff6b4a;
+  --fb-brand-cyan: #38bdf8;
+  --fb-brand-mint: #2dd4bf;
+  --fb-brand-navy: #1a2536;
 }
 
 .dark {
-  --fb-app-bg: #020617;
+  --fb-app-bg: #101a29;
 }
 
 /* Main application shell background reacts to theme skin or customBgColor */

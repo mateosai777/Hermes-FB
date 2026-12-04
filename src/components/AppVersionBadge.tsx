@@ -28,7 +28,7 @@ export const AppVersionBadge: React.FC<{ label?: string }> = ({ label }) => {
   return (
     <p className="pt-1 text-[11px] font-mono text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
       <Info className="w-3 h-3 shrink-0" />
-      <span title="Fluent Buddy – AI English Speaking Coach">
+      <span title="SpeakFlow – AI English Speaking Coach">
         {label ? `${label}: ` : ''}v{versionText.replace(/^v/, '')}
       </span>
     </p>

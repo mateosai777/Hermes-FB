@@ -1319,22 +1319,24 @@ Return ONLY valid JSON matching this structure:
   // Direct signed Android APK binary download (Samsung Galaxy S22 / Android 8.0-15)
   const serveAndroidApk = (_req: express.Request, res: express.Response) => {
     const candidates = [
-      path.resolve(__dirname, 'public', 'FluentBuddy-Samsung-S22.apk'),
-      path.resolve(__dirname, 'android-apk', 'FluentBuddy-Samsung-S22.apk'),
-      path.resolve(__dirname, 'dist', 'FluentBuddy-Samsung-S22.apk')
+      path.resolve(__dirname, 'public', 'SpeakFlow-Android.apk'),
+      path.resolve(__dirname, 'android-apk', 'SpeakFlow-Android.apk'),
+      path.resolve(__dirname, 'dist', 'SpeakFlow-Android.apk'),
+      // legacy filename kept for clients installed before the rebrand
+      path.resolve(__dirname, 'public', 'FluentBuddy-Samsung-S22.apk')
     ];
     const apkPath = candidates.find(p => fs.existsSync(p));
     if (!apkPath) {
-      return res.status(404).json({ error: 'Plik FluentBuddy-Samsung-S22.apk nie został jeszcze zbudowany.' });
+      return res.status(404).json({ error: 'Plik SpeakFlow-Android.apk nie został jeszcze zbudowany.' });
     }
     res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-    res.setHeader('Content-Disposition', 'attachment; filename="FluentBuddy-Samsung-S22.apk"');
+    res.setHeader('Content-Disposition', 'attachment; filename="SpeakFlow-Android.apk"');
     res.setHeader('Cache-Control', 'no-cache');
     return res.sendFile(apkPath);
   };
 
   app.get('/api/download/android-apk', serveAndroidApk);
-  app.get('/FluentBuddy-Samsung-S22.apk', serveAndroidApk);
+  app.get(['/SpeakFlow-Android.apk', '/FluentBuddy-Samsung-S22.apk'], serveAndroidApk);
 
   // CORS middleware for /api/ota/* and /api/app-update/* so compiled Android APK (https://fluentbuddy.local) can fetch OTA updates directly
   app.use(['/api/ota', '/api/app-update'], (req, res, next) => {
@@ -1380,7 +1382,7 @@ Return ONLY valid JSON matching this structure:
       const release = readAppRelease(__dirname);
       const gitStatus = await getGitStatusSummary(__dirname);
       const manifest = await generateOtaManifest(__dirname);
-      const apkFile = path.resolve(__dirname, 'public', 'FluentBuddy-Samsung-S22.apk');
+      const apkFile = path.resolve(__dirname, 'public', 'SpeakFlow-Android.apk');
       const apkStats = fs.existsSync(apkFile) ? fs.statSync(apkFile) : null;
       return res.json({
         version: release.version,
@@ -1520,7 +1522,7 @@ export class ErrorOverlay {}
   }
 
   httpServer.listen(Number(PORT), '0.0.0.0', () => {
-    console.log(`Fluent Buddy server running on http://localhost:${PORT}`);
+    console.log(`SpeakFlow server running on http://localhost:${PORT}`);
   });
 }
 

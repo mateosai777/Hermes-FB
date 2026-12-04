@@ -725,8 +725,8 @@ public class MainActivity extends Activity {
                     String manifestStr = new String(manifestBytes, StandardCharsets.UTF_8).trim();
                     if (!manifestStr.startsWith("{")) {
                         throw new IOException(
-                            "Repozytorium GitHub mateosai777/Fluent-Buddy nie zawiera jeszcze wysłanych plików. "
-                            + "Wpisz w polu Repozytorium: mateosai777/Fluent-Buddy, a w przeglądarce wklej Token GitHub (ghp_...) i kliknij 'Wyślij najnowsze pliki na GitHub'."
+                            "Repozytorium GitHub mateosai777/SpeakFlow nie zawiera jeszcze wysłanych plików. "
+                            + "Wpisz w polu Repozytorium: mateosai777/SpeakFlow, a w przeglądarce wklej Token GitHub (ghp_...) i kliknij 'Wyślij najnowsze pliki na GitHub'."
                         );
                     }
                     JSONObject manifest = new JSONObject(manifestStr);
