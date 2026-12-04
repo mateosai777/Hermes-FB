@@ -1473,8 +1473,59 @@ Return ONLY valid JSON matching this structure:
     }
   });
 
+
+  // --- Update endpoint guard (LAN-facing server) -----------------------------
+  // These routes run git operations (pull/push, version bump) on the host, so
+  // they must never be reachable by an arbitrary device on the network.
+  const APP_UPDATE_TOKEN = (process.env.APP_UPDATE_TOKEN || '').trim();
+  const ALLOWED_UPDATE_REPO = 'mateosai777/SpeakFlow';
+
+  const normalizeRepoScheme = (raw: unknown): string | null => {
+    const clean = String(raw || '')
+      .trim()
+      .replace(/^https?:\/\/github\.com\//i, '')
+      .replace(/^git@github\.com:/i, '')
+      .replace(/\.git$/i, '')
+      .replace(/^\/+|\/+$/g, '');
+    return clean ? clean.toLowerCase() : null;
+  };
+
+  const isLoopbackRequest = (req: any): boolean => {
+    const ip = String(req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
+    return ip === '127.0.0.1' || ip === '::1';
+  };
+
+  const requireUpdateAuth = (req: any, res: any, next: any) => {
+    if (isLoopbackRequest(req)) return next();
+    if (!APP_UPDATE_TOKEN) {
+      return res.status(503).json({
+        error:
+          'Endpointy aktualizacji są wyłączone. Ustaw APP_UPDATE_TOKEN w .env serwera i ten sam token w Ustawieniach aplikacji.'
+      });
+    }
+    const provided = String(
+      req.get('x-app-update-token') || req.get('authorization') || ''
+    )
+      .replace(/^Bearer\s+/i, '')
+      .trim();
+    if (!provided || provided !== APP_UPDATE_TOKEN) {
+      return res.status(401).json({ error: 'Brak autoryzacji: nieprawidłowy token aktualizacji.' });
+    }
+    return next();
+  };
+
+  const guardUpdateRepo = (req: any, res: any, next: any) => {
+    const slug = normalizeRepoScheme(req.body?.repoUrl);
+    if (slug && slug !== ALLOWED_UPDATE_REPO.toLowerCase()) {
+      return res.status(403).json({
+        error: `Operacje aktualizacji dozwolone tylko dla ${ALLOWED_UPDATE_REPO}.`
+      });
+    }
+    return next();
+  };
+
   // 4. Push Latest Files & Release to GitHub (/api/app-update/push-github)
-  app.post('/api/app-update/push-github', async (req, res) => {
+  app.post('/api/app-update/push-github', requireUpdateAuth, guardUpdateRepo, async (req, res) => {
     try {
       // Every published release bumps the patch version (e.g. v3.21.0 -> v3.21.1)
       try {
@@ -1503,7 +1554,7 @@ Return ONLY valid JSON matching this structure:
   });
 
   // 5. Pull Updates from GitHub / Server, Replace Changed Files & Trigger App Restart (/api/app-update/run)
-  app.post('/api/app-update/run', async (req, res) => {
+  app.post('/api/app-update/run', requireUpdateAuth, guardUpdateRepo, async (req, res) => {
     try {
       const { repoUrl, branch, token, clientFiles } = req.body || {};
       const result = await pullUpdatesFromGitHubAndCompare(__dirname, {

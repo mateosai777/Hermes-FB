@@ -7,6 +7,7 @@
  *  - detect the build that is actually running on this device,
  *  - apply the update (native APK overlay or server-side file replacement).
  */
+import { updateAuthHeaders } from '../utils/updateAuth';
 import { isStandaloneAndroidApk } from '../utils/androidBridge';
 import {
   DEFAULT_GITHUB_BRANCH,
@@ -236,7 +237,7 @@ export async function applyOtaUpdate(config: RepoConfig = getRepoConfig()): Prom
   try {
     const res = await fetch('/api/app-update/run', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...updateAuthHeaders() },
       body: JSON.stringify({
         repoUrl: config.repo,
         branch: config.branch,

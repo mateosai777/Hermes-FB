@@ -1,3 +1,4 @@
+import { UtteranceRecorder, transcribeUtterance } from '../services/recordingEngine';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Headphones,
@@ -168,12 +169,15 @@ export const HandsFreeAudioCoachModal: React.FC<HandsFreeAudioCoachModalProps> =
   const isPausedRef = useRef<boolean>(false);
   isPausedRef.current = isPaused;
   const recognitionRef = useRef<any>(null);
+  const coachRecorderRef = useRef<UtteranceRecorder | null>(null);
   const startTimeRef = useRef<number>(Date.now());
   const recallCountMapRef = useRef<Record<string, number>>({});
   const matchedCurrentRef = useRef<boolean>(false);
   const lastPromptTemplateRef = useRef<number>(-1);
 
   const stopMic = useCallback(() => {
+    coachRecorderRef.current?.cancel();
+    coachRecorderRef.current = null;
     if (recognitionRef.current) {
       try {
         recognitionRef.current.onend = null;
@@ -208,54 +212,72 @@ export const HandsFreeAudioCoachModal: React.FC<HandsFreeAudioCoachModalProps> =
   const startBackgroundMicForTarget = useCallback(
     (targetPhrase: string, phraseId: string) => {
       if (!listenWithMic) return;
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (!SpeechRecognition) return;
-
       stopMic();
-      try {
-        const rec = new SpeechRecognition();
-        recognitionRef.current = rec;
-        rec.lang = preferences.accent === 'british' ? 'en-GB' : 'en-US';
-        rec.continuous = true;
-        rec.interimResults = true;
 
-        const targetWords = targetPhrase
-          .toLowerCase()
-          .replace(/[^a-z0-9\s]/g, ' ')
-          .split(/\s+/)
-          .filter(Boolean);
+      const targetWords = targetPhrase
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
 
-        rec.onresult = (event: any) => {
-          let text = '';
-          for (let i = 0; i < event.results.length; i++) {
-            text += ' ' + String(event.results[i][0]?.transcript || '');
+      const listenOnce = async () => {
+        const recorder = new UtteranceRecorder();
+        coachRecorderRef.current = recorder;
+
+        const started = await recorder.start({
+          silenceTimeoutMs: 1500,
+          onUtterance: async utterance => {
+            coachRecorderRef.current = null;
+            try {
+              const res = await transcribeUtterance(utterance, {
+                apiKey: preferences.apiKey,
+                groqApiKey: preferences.groqApiKey
+              });
+              const clean = (res.transcript || '').trim();
+              if (clean) {
+                setSpokenTranscript(clean);
+                const spokenWords = new Set(
+                  clean
+                    .toLowerCase()
+                    .replace(/[^a-z0-9\s]/g, ' ')
+                    .split(/\s+/)
+                    .filter(Boolean)
+                );
+                const hits = targetWords.filter(w => spokenWords.has(w)).length;
+                const ratio = targetWords.length > 0 ? hits / targetWords.length : 0;
+                if (ratio >= 0.7 && !matchedCurrentRef.current) {
+                  matchedCurrentRef.current = true;
+                  setMatchedCurrent(true);
+                  playAudioCoachChime('ding');
+                  onPracticePhraseSuccess?.(phraseId, targetPhrase);
+                }
+              }
+            } catch {
+              // transcription failure must not kill the coach loop
+            }
+            if (isRunningRef.current) {
+              setTimeout(() => {
+                if (isRunningRef.current) void listenOnce();
+              }, 150);
+            }
+          },
+          onError: () => {
+            coachRecorderRef.current = null;
           }
-          const clean = text.trim();
-          setSpokenTranscript(clean);
+        });
 
-          const spokenWords = new Set(
-            clean
-              .toLowerCase()
-              .replace(/[^a-z0-9\s]/g, ' ')
-              .split(/\s+/)
-              .filter(Boolean)
-          );
-          const hits = targetWords.filter(w => spokenWords.has(w)).length;
-          const ratio = targetWords.length > 0 ? hits / targetWords.length : 0;
+        if (!started) coachRecorderRef.current = null;
+      };
 
-          if (ratio >= 0.7 && !matchedCurrentRef.current) {
-            matchedCurrentRef.current = true;
-            setMatchedCurrent(true);
-            playAudioCoachChime('ding');
-            onPracticePhraseSuccess?.(phraseId, targetPhrase);
-          }
-        };
-
-        rec.start();
-      } catch {}
+      void listenOnce();
     },
-    [listenWithMic, preferences.accent, stopMic, onPracticePhraseSuccess]
+    [
+      listenWithMic,
+      preferences.apiKey,
+      preferences.groqApiKey,
+      stopMic,
+      onPracticePhraseSuccess
+    ]
   );
 
   const waitSecondsWithPauseSupport = async (seconds: number) => {

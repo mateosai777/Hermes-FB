@@ -1,11 +1,16 @@
 {
-  "version": "3.25.0",
-  "buildNumber": 328,
-  "builtAt": "2026-12-04T21:07:21.937Z",
-  "commitHash": "2aff35a",
+  "version": "3.25.1",
+  "buildNumber": 329,
+  "builtAt": "2026-12-04T23:22:42.478Z",
+  "commitHash": "5d467e3",
   "githubRepo": "mateosai777/SpeakFlow",
   "githubBranch": "main",
   "files": [
+    {
+      "path": "SpeakFlow-Android.apk.idsig",
+      "sha256": "3b81886c54818969db556e40ee9ff5b0beaa1d4a7794dccc20fcf98072c1fc9f",
+      "size": 22005
+    },
     {
       "path": "SpeakFlow-Instalator-Android.html",
       "sha256": "d7e3ef071a76282404c93bc14c47a1d9cfcc2bf575c8717cb512352f0f2a41e6",
@@ -17,24 +22,24 @@
       "size": 11064
     },
     {
-      "path": "assets/AnalyticsView-BD5gc2Gi.js",
-      "sha256": "98a5c496b6ae227151cd233fe8bfb16237ac026b4a697f5f54e5ff5910b0372e",
-      "size": 42808
+      "path": "assets/AnalyticsView-BN1Go3bk.js",
+      "sha256": "9ff7729554ffcbc952b8bbc85e97a29824de98dd9dcb5547bb3eef039dbc0967",
+      "size": 42809
     },
     {
-      "path": "assets/CustomTopicsView-ClIoiPsG.js",
-      "sha256": "30331ccb7cd8946434a56b5901265048b7e1af03eb2cfe51ee839533d9d355c9",
-      "size": 8606
+      "path": "assets/CustomTopicsView-DQLMlkNv.js",
+      "sha256": "ccb94383d176a237515e3cf453805c713b520f66f4d55f115ab0151396d81337",
+      "size": 8612
     },
     {
-      "path": "assets/ScenariosView-7-2FHS9i.js",
-      "sha256": "f7f83cc009eda155bc55ed363b0f136887b37992310b1e482fb865ead19e4329",
+      "path": "assets/ScenariosView-dmh7JPbD.js",
+      "sha256": "aee25a4b7e2ba2fc462bd1428a69245a79b953f54435065a3e613f74ab466c41",
       "size": 21009
     },
     {
-      "path": "assets/SettingsView-CvJgDN86.js",
-      "sha256": "7af86fdacf924512da9e84b3ed33e2bc4f4910b637640511c8985f6ee6b43bb8",
-      "size": 141383
+      "path": "assets/SettingsView-o7c8x8UV.js",
+      "sha256": "b513c8940371a66a95877f587e4ec3e35f34529ba817d954f4532b09477871b4",
+      "size": 142070
     },
     {
       "path": "assets/aistudio/Paste_November_27__2026_-_11_50AM_b560fd97",
@@ -57,9 +62,14 @@
       "size": 123003
     },
     {
-      "path": "assets/index-toyUofpT.js",
-      "sha256": "a592e07df36a10f58fa481700a9d6f1ecef8acce6f052c4b32b86df86ac749b6",
-      "size": 879771
+      "path": "assets/index-DRLuoujJ.js",
+      "sha256": "0de70aaf9435b60aba0eb8ba0d90b21969eac20fbafe92ef27520c474927fc33",
+      "size": 849314
+    },
+    {
+      "path": "assets/wordDictionary-BbrsOo-X.js",
+      "sha256": "2fcf7bc588cee8d3634112f66ac206e30f1ca3d3e20faea9063bf30706366c19",
+      "size": 30830
     },
     {
       "path": "icon.svg",
@@ -68,7 +78,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "8ec3102d78ed95ee6aecba7ce9ec6ef45fc2aa0f47ffcd5b3130d2444f797dff",
+      "sha256": "9980c5b69875cc39b5a83d9ace473180dcfbb3da7e43e1d282d89cf071b8e2a1",
       "size": 1586
     },
     {
@@ -108,12 +118,12 @@
     },
     {
       "path": "sw.js",
-      "sha256": "b301d91d0ab31f0d8513328f6d60a2e58cdefa351dd4840587bffd435a062dd3",
-      "size": 1819
+      "sha256": "368066baead33216106146dd18690e3d10cfa55df7e1169381f75c9289ef8103",
+      "size": 1875
     },
     {
       "path": "twa-manifest.json",
-      "sha256": "f66519f39e33f5047e0f3d7be6b842e5fc43c78f24b3f1a2a6a938140f249317",
+      "sha256": "3538f3e89a6bca5c6023ec6c2d8c67d1588a420b7c0de82795dcbbfabc390fdb",
       "size": 2692
     },
     {

@@ -17,6 +17,7 @@ import { UserPreferences, PhraseItem, EnglishLevel } from '../types';
 import type { BuddyMemory } from '../types/buddy';
 import { getPhraseLevel, matchesActivePhraseLevel } from '../data';
 import { speakText } from '../services/aiService';
+import { UtteranceRecorder, transcribeUtterance } from '../services/recordingEngine';
 import { useLanguage } from '../i18n/LanguageContext';
 import { getResolvedAppearance } from '../utils/appearance';
 import { FastTalkChallenge } from '../components/FastTalkChallenge';
@@ -106,6 +107,8 @@ export const DailyPracticeView: React.FC<DailyPracticeViewProps> = ({
   const phrasesRef = useRef<PhraseItem[]>(phrases);
   phrasesRef.current = phrases;
   const recognitionRef = useRef<any>(null);
+  const practiceRecorderRef = useRef<UtteranceRecorder | null>(null);
+
   const shouldKeepListeningRef = useRef<boolean>(false);
   const sessionStartTimeRef = useRef<number>(Date.now());
   const practicedInSessionRef = useRef<Set<string>>(new Set());
@@ -115,92 +118,82 @@ export const DailyPracticeView: React.FC<DailyPracticeViewProps> = ({
   const currentPhraseRef = useRef<PhraseItem | undefined>(currentPhrase);
   currentPhraseRef.current = currentPhrase;
 
+  const handleSpokenAnswer = (spoken: string) => {
+    setUserAnswer(spoken);
+    const activePhrase = currentPhraseRef.current;
+    if (!activePhrase) return;
+    const { used, ratio } = checkSentenceUsesPhrase(spoken, activePhrase.phrase);
+    if (used && !practicedInSessionRef.current.has(activePhrase.id)) {
+      practicedInSessionRef.current.add(activePhrase.id);
+      onPracticePhraseSuccess?.(activePhrase.id, activePhrase.phrase);
+    }
+    setAnswerFeedback(
+      used
+        ? {
+            ok: true,
+            msg:
+              lang === 'en'
+                ? `Clear speech and natural usage (${Math.round(ratio * 100)}% match)!`
+                : `Świetna wymowa i użycie w zdaniu (${Math.round(ratio * 100)}% zgodności)!`
+          }
+        : {
+            ok: false,
+            msg:
+              lang === 'en'
+                ? `Heard: "${spoken}". Try weaving "${activePhrase.phrase}" into your sentence.`
+                : `Usłyszano: "${spoken}". Spróbuj wpleść zwrot "${activePhrase.phrase}" do zdania.`
+          }
+    );
+  };
+
   const stopPracticeMic = () => {
     shouldKeepListeningRef.current = false;
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.onend = null;
-        recognitionRef.current.stop();
-      } catch {}
-      recognitionRef.current = null;
-    }
+    practiceRecorderRef.current?.cancel();
+    practiceRecorderRef.current = null;
     setIsRecordingAnswer(false);
   };
 
   const startPracticeMic = (continuousMode: boolean) => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-
-    stopPracticeMic();
     shouldKeepListeningRef.current = continuousMode;
+    practiceRecorderRef.current?.cancel();
+    practiceRecorderRef.current = null;
 
-    const launch = () => {
-      try {
-        const recognition = new SpeechRecognition();
-        recognitionRef.current = recognition;
-        recognition.lang = preferences.accent === 'british' ? 'en-GB' : 'en-US';
-        recognition.continuous = continuousMode;
-        recognition.interimResults = true;
-        recognition.onstart = () => setIsRecordingAnswer(true);
-        recognition.onresult = (event: any) => {
-          let combined = '';
-          for (let i = 0; i < event.results.length; i++) {
-            combined += ' ' + String(event.results[i][0].transcript || '');
+    const listenOnce = async () => {
+      const recorder = new UtteranceRecorder();
+      practiceRecorderRef.current = recorder;
+
+      const started = await recorder.start({
+        silenceTimeoutMs: 1800,
+        onUtterance: async utterance => {
+          practiceRecorderRef.current = null;
+          setIsRecordingAnswer(false);
+          try {
+            const res = await transcribeUtterance(utterance, {
+              apiKey: preferences.apiKey,
+              groqApiKey: preferences.groqApiKey
+            });
+            const spoken = (res.transcript || '').trim();
+            if (spoken) handleSpokenAnswer(spoken);
+          } catch {
+            // keep the session alive; user can tap again
           }
-          const spoken = combined.trim();
-          if (spoken) {
-            setUserAnswer(spoken);
-            const activePhrase = currentPhraseRef.current;
-            if (activePhrase) {
-              const { used, ratio } = checkSentenceUsesPhrase(spoken, activePhrase.phrase);
-              if (used && !practicedInSessionRef.current.has(activePhrase.id)) {
-                practicedInSessionRef.current.add(activePhrase.id);
-                onPracticePhraseSuccess?.(activePhrase.id, activePhrase.phrase);
-              }
-              setAnswerFeedback(
-                used
-                  ? {
-                      ok: true,
-                      msg:
-                        lang === 'en'
-                          ? `Clear speech and natural usage (${Math.round(ratio * 100)}% match)!`
-                          : `Świetna wymowa i użycie w zdaniu (${Math.round(ratio * 100)}% zgodności)!`
-                    }
-                  : {
-                      ok: false,
-                      msg:
-                        lang === 'en'
-                          ? `Heard: "${spoken}". Try weaving "${activePhrase.phrase}" into your sentence.`
-                          : `Usłyszano: "${spoken}". Spróbuj wpleść zwrot "${activePhrase.phrase}".`
-                    }
-              );
-            }
-          }
-        };
-        recognition.onerror = (event: any) => {
-          const code = String(event?.error || '');
-          if (code === 'not-allowed' || code === 'service-not-allowed') {
-            shouldKeepListeningRef.current = false;
-            setIsRecordingAnswer(false);
-          }
-        };
-        recognition.onend = () => {
           if (shouldKeepListeningRef.current) {
             setTimeout(() => {
-              if (shouldKeepListeningRef.current) launch();
-            }, 120);
-          } else {
-            setIsRecordingAnswer(false);
+              if (shouldKeepListeningRef.current) void listenOnce();
+            }, 150);
           }
-        };
-        recognition.start();
-      } catch {
-        setIsRecordingAnswer(false);
-      }
+        },
+        onError: () => {
+          practiceRecorderRef.current = null;
+          setIsRecordingAnswer(false);
+        }
+      });
+
+      if (started) setIsRecordingAnswer(true);
+      else setIsRecordingAnswer(false);
     };
 
-    launch();
+    void listenOnce();
   };
 
   const handleToggleAlwaysOnMic = () => {

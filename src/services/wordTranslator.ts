@@ -7,7 +7,20 @@
  * 3. `/api/buddy/translate-word` — AI fallback for words outside the corpus.
  */
 
-import { WORD_DICTIONARY } from '../data/wordDictionary';
+type Dictionary = Record<string, string>;
+
+/**
+ * The dictionary is ~1.7k entries and is only needed after the first word tap,
+ * so it loads as its own chunk instead of riding in the main bundle.
+ */
+let dictionary: Dictionary | null = null;
+
+async function ensureDictionary(): Promise<Dictionary> {
+  if (dictionary) return dictionary;
+  const mod = await import('../data/wordDictionary');
+  dictionary = mod.WORD_DICTIONARY;
+  return dictionary;
+}
 
 const CACHE_KEY = 'fluent_buddy_word_translations_v1';
 
@@ -50,7 +63,7 @@ export function normalizeWord(raw: string): string {
 export function lookupWordSync(raw: string): string | null {
   const word = normalizeWord(raw);
   if (!word) return null;
-  if (WORD_DICTIONARY[word]) return WORD_DICTIONARY[word];
+  if (dictionary?.[word]) return dictionary[word];
   const cached = loadCache()[word];
   return cached || null;
 }
@@ -70,8 +83,9 @@ export async function translateWord(
   const word = normalizeWord(raw);
   if (!word) return { word: raw, translation: '', source: 'dictionary', error: 'empty' };
 
-  if (WORD_DICTIONARY[word]) {
-    return { word, translation: WORD_DICTIONARY[word], source: 'dictionary' };
+  const dict = await ensureDictionary();
+  if (dict[word]) {
+    return { word, translation: dict[word], source: 'dictionary' };
   }
 
   const cached = loadCache()[word];
@@ -106,5 +120,10 @@ export async function translateWord(
 }
 
 export function dictionarySize(): number {
-  return Object.keys(WORD_DICTIONARY).length;
+  return dictionary ? Object.keys(dictionary).length : 0;
+}
+
+/** Preloads the dictionary chunk (e.g. when the chat panel opens). */
+export async function preloadDictionary(): Promise<void> {
+  await ensureDictionary();
 }

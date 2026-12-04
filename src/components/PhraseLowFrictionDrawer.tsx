@@ -1,3 +1,4 @@
+import { UtteranceRecorder, transcribeUtterance } from '../services/recordingEngine';
 import React, { useState, useRef } from 'react';
 import {
   Brain,
@@ -50,6 +51,7 @@ export const PhraseLowFrictionDrawer: React.FC<PhraseLowFrictionDrawerProps> = (
   const [completedVariants, setCompletedVariants] = useState<Record<number, boolean>>({});
   const [variantTranscripts, setVariantTranscripts] = useState<Record<number, string>>({});
   const recognitionRef = useRef<any>(null);
+  const variantRecorderRef = useRef<UtteranceRecorder | null>(null);
 
   if (!showPillar2PatternDrill && !showPillar6MemoryHooks) {
     return null;
@@ -94,69 +96,71 @@ export const PhraseLowFrictionDrawer: React.FC<PhraseLowFrictionDrawerProps> = (
     }
   };
 
-  const handlePracticeVariantVoice = (variantIdx: number, targetSentence: string) => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-
+  const handlePracticeVariantVoice = async (variantIdx: number, targetSentence: string) => {
     if (listeningVariantIdx === variantIdx) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
-      setListeningVariantIdx(null);
+      variantRecorderRef.current?.stop();
       return;
     }
 
-    try {
-      recognitionRef.current?.stop();
-    } catch {}
+    variantRecorderRef.current?.cancel();
+    variantRecorderRef.current = null;
+    setListeningVariantIdx(variantIdx);
 
-    try {
-      const rec = new SpeechRecognition();
-      recognitionRef.current = rec;
-      rec.lang = preferences.accent === 'british' ? 'en-GB' : 'en-US';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
+    const scoreSpoken = (spoken: string) => {
+      setVariantTranscripts(prev => ({ ...prev, [variantIdx]: spoken }));
 
-      rec.onstart = () => setListeningVariantIdx(variantIdx);
-
-      rec.onresult = (ev: any) => {
-        const spoken = String(ev.results?.[0]?.[0]?.transcript || '').trim();
-        setVariantTranscripts(prev => ({ ...prev, [variantIdx]: spoken }));
-
-        const targetTokens = targetSentence
+      const targetTokens = targetSentence
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean);
+      const spokenSet = new Set(
+        spoken
           .toLowerCase()
           .replace(/[^a-z0-9\s]/g, ' ')
           .split(/\s+/)
-          .filter(Boolean);
-        const spokenSet = new Set(
-          spoken
-            .toLowerCase()
-            .replace(/[^a-z0-9\s]/g, ' ')
-            .split(/\s+/)
-            .filter(Boolean)
-        );
-        const hits = targetTokens.filter(t => spokenSet.has(t)).length;
-        const ratio = targetTokens.length > 0 ? hits / targetTokens.length : 0;
+          .filter(Boolean)
+      );
+      const hits = targetTokens.filter(t => spokenSet.has(t)).length;
+      const ratio = targetTokens.length > 0 ? hits / targetTokens.length : 0;
 
-        if (ratio >= 0.65) {
-          setCompletedVariants(prev => {
-            const next = { ...prev, [variantIdx]: true };
-            if (next[0] && next[1] && next[2]) {
-              onPracticePhraseSuccess?.(item.id, item.phrase);
-            }
-            return next;
-          });
-        }
+      if (ratio >= 0.65) {
+        setCompletedVariants(prev => {
+          const next = { ...prev, [variantIdx]: true };
+          if (next[0] && next[1] && next[2]) {
+            onPracticePhraseSuccess?.(item.id, item.phrase);
+          }
+          return next;
+        });
+      }
+    };
+
+    const recorder = new UtteranceRecorder();
+    variantRecorderRef.current = recorder;
+
+    const started = await recorder.start({
+      silenceTimeoutMs: 1600,
+      onUtterance: async utterance => {
+        variantRecorderRef.current = null;
         setListeningVariantIdx(null);
-      };
+        try {
+          const res = await transcribeUtterance(utterance, {
+            apiKey: preferences.apiKey,
+            groqApiKey: preferences.groqApiKey
+          });
+          const spoken = (res.transcript || '').trim();
+          if (spoken) scoreSpoken(spoken);
+        } catch {
+          // user can retry with another tap
+        }
+      },
+      onError: () => {
+        variantRecorderRef.current = null;
+        setListeningVariantIdx(null);
+      }
+    });
 
-      rec.onerror = () => setListeningVariantIdx(null);
-      rec.onend = () => setListeningVariantIdx(null);
-      rec.start();
-    } catch {
-      setListeningVariantIdx(null);
-    }
+    if (!started) setListeningVariantIdx(null);
   };
 
   const doneCount = [0, 1, 2].filter(i => completedVariants[i]).length;

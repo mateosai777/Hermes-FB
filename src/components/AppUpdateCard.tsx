@@ -1,3 +1,4 @@
+import { getUpdateToken, setUpdateToken, updateAuthHeaders } from '../utils/updateAuth';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   RefreshCw,
@@ -105,6 +106,7 @@ export const AppUpdateCard: React.FC = () => {
       return DEFAULT_GITHUB_BRANCH;
     }
   });
+  const [updateToken, setUpdateTokenState] = useState<string>(() => getUpdateToken());
   const [githubToken, setGithubToken] = useState<string>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_GITHUB_CFG_KEY) || '{}');
@@ -598,7 +600,7 @@ export const AppUpdateCard: React.FC = () => {
 
       const res = await fetch('/api/app-update/run', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...updateAuthHeaders() },
         body: JSON.stringify({
           repoUrl: effectiveRepo,
           branch: effectiveBranch,
@@ -707,7 +709,7 @@ export const AppUpdateCard: React.FC = () => {
 
       const res = await fetch('/api/app-update/push-github', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...updateAuthHeaders() },
         body: JSON.stringify({
           repoUrl: effectiveRepo,
           branch: effectiveBranch,
@@ -1007,6 +1009,24 @@ export const AppUpdateCard: React.FC = () => {
                 value={githubToken}
                 onChange={e => setGithubToken(e.target.value)}
                 placeholder="ghp_... (opcjonalny dla publicznych Pull)"
+                className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-indigo-600"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                {isEn
+                  ? 'Update token (APP_UPDATE_TOKEN from server .env)'
+                  : 'Token aktualizacji (APP_UPDATE_TOKEN z .env serwera)'}
+              </label>
+              <input
+                type="password"
+                value={updateToken}
+                onChange={e => {
+                  setUpdateTokenState(e.target.value);
+                  setUpdateToken(e.target.value);
+                }}
+                placeholder="wymagany do Pull/Push z innego urządzenia"
                 className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white font-mono outline-none focus:border-indigo-600"
               />
             </div>

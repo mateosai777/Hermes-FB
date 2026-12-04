@@ -62,7 +62,7 @@ import {
   VoiceCaptureSession,
   type CapturedUtterance
 } from '../services/voiceCapture';
-import { transcribeUtterance } from '../services/recordingEngine';
+import { transcribeUtterance, UtteranceRecorder } from '../services/recordingEngine';
 import { translateWord, lookupWordSync, normalizeWord } from '../services/wordTranslator';
 import {
   analyzeSessionMessages,
@@ -201,57 +201,64 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
-  const handleStartMicroDrill = (drillKey: string, targetEnglish: string) => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-
+  const handleStartMicroDrill = async (drillKey: string, targetEnglish: string) => {
     if (activeMicroDrillKey === drillKey) {
-      try {
-        microDrillRecognitionRef.current?.stop();
-      } catch {}
-      setActiveMicroDrillKey(null);
+      microDrillRecorderRef.current?.stop();
       return;
     }
 
-    try {
-      microDrillRecognitionRef.current?.stop();
-    } catch {}
-
+    microDrillRecorderRef.current?.cancel();
+    microDrillRecorderRef.current = null;
     stopBuddySpeech();
-    try {
-      const recognition = new SpeechRecognition();
-      microDrillRecognitionRef.current = recognition;
-      recognition.lang = preferences.accent === 'british' ? 'en-GB' : 'en-US';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      recognition.onstart = () => setActiveMicroDrillKey(drillKey);
-      recognition.onresult = (event: any) => {
-        const spoken = String(event.results[0][0].transcript || '').trim();
-        const targetWords = targetEnglish
-          .toLowerCase()
-          .replace(/[.,!?;:"'()[\]{}…–—-]/g, ' ')
-          .split(/\s+/)
-          .filter(Boolean);
-        const spokenWords = spoken
-          .toLowerCase()
-          .replace(/[.,!?;:"'()[\]{}…–—-]/g, ' ')
-          .split(/\s+/)
-          .filter(Boolean);
-        const matched = targetWords.filter(tw => spokenWords.includes(tw)).length;
-        const accuracy =
-          targetWords.length > 0 ? Math.min(100, Math.round((matched / targetWords.length) * 100)) : 0;
-        const passed = accuracy >= 70;
-        setMicroDrillFeedback(prev => ({
-          ...prev,
-          [drillKey]: { passed, accuracy, spoken }
-        }));
+    setActiveMicroDrillKey(drillKey);
+
+    const recorder = new UtteranceRecorder();
+    microDrillRecorderRef.current = recorder;
+
+    const started = await recorder.start({
+      silenceTimeoutMs: 1500,
+      onUtterance: async utterance => {
+        microDrillRecorderRef.current = null;
         setActiveMicroDrillKey(null);
-      };
-      recognition.onerror = () => setActiveMicroDrillKey(null);
-      recognition.onend = () => setActiveMicroDrillKey(null);
-      recognition.start();
-    } catch {
+        try {
+          const res = await transcribeUtterance(utterance, {
+            apiKey: preferences.apiKey,
+            groqApiKey: preferences.groqApiKey
+          });
+          const spoken = (res.transcript || '').trim();
+          if (!spoken) return;
+          const targetWords = targetEnglish
+            .toLowerCase()
+            .replace(/[.,!?;:"'()[\]{}…–—-]/g, ' ')
+            .split(/\s+/)
+            .filter(Boolean);
+          const spokenWords = spoken
+            .toLowerCase()
+            .replace(/[.,!?;:"'()[\]{}…–—-]/g, ' ')
+            .split(/\s+/)
+            .filter(Boolean);
+          const matched = targetWords.filter(tw => spokenWords.includes(tw)).length;
+          const accuracy =
+            targetWords.length > 0
+              ? Math.min(100, Math.round((matched / targetWords.length) * 100))
+              : 0;
+          const passed = accuracy >= 70;
+          setMicroDrillFeedback(prev => ({
+            ...prev,
+            [drillKey]: { passed, accuracy, spoken }
+          }));
+        } catch {
+          // leave feedback empty; user can retry
+        }
+      },
+      onError: () => {
+        microDrillRecorderRef.current = null;
+        setActiveMicroDrillKey(null);
+      }
+    });
+
+    if (!started) {
+      microDrillRecorderRef.current = null;
       setActiveMicroDrillKey(null);
     }
   };
@@ -262,6 +269,7 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
   // Pure Web Audio WAV + VAD capture sessions (Hands-Free persistent & Manual single-shot)
   const handsFreeCaptureRef = useRef<VoiceCaptureSession | null>(null);
   const manualCaptureRef = useRef<VoiceCaptureSession | null>(null);
+  const microDrillRecorderRef = useRef<UtteranceRecorder | null>(null);
 
   // Always-fresh refs to eliminate stale closures during voice turns
   const messagesRef = useRef<ConversationMessage[]>(messages);
