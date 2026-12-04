@@ -166,6 +166,7 @@ public class MainActivity extends Activity {
 
         webView.addJavascriptInterface(new AndroidTTSBridge(), "AndroidTTS");
         webView.addJavascriptInterface(new AndroidSTTBridge(), "AndroidSTT");
+        webView.addJavascriptInterface(new AndroidAudioTranscribeBridge(), "AndroidAudioTranscribe");
         webView.addJavascriptInterface(new AndroidAppBridge(), "AndroidNativeApp");
 
         webView.setWebViewClient(new WebViewClient() {
@@ -649,6 +650,77 @@ public class MainActivity extends Activity {
                 destroySpeechRecognizer();
                 evalJs("window.__onAndroidSttEnd && window.__onAndroidSttEnd();");
             });
+        }
+    }
+
+    /**
+     * Direct WAV → text transcription for the APK. The WebView hands us a 16 kHz
+     * base64 WAV; we POST it to the same Express endpoint from Java so large
+     * base64 bodies never travel through WebView fetch (which silently fails on
+     * some Android builds), then call back into JS.
+     */
+    private class AndroidAudioTranscribeBridge {
+        @JavascriptInterface
+        public void transcribe(final String wavBase64, final String mimeType, final String apiKey, final String groqApiKey) {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    String transcript = "";
+                    String error = null;
+                    HttpURLConnection conn = null;
+                    try {
+                        JSONObject body = new JSONObject();
+                        body.put("audioBase64", wavBase64);
+                        body.put("mimeType", (mimeType == null || mimeType.isEmpty()) ? "audio/wav" : mimeType);
+                        if (apiKey != null && !apiKey.isEmpty()) body.put("apiKey", apiKey);
+                        if (groqApiKey != null && !groqApiKey.isEmpty()) body.put("groqApiKey", groqApiKey);
+                        byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+
+                        conn = (HttpURLConnection) new URL(APP_BASE_URL + "api/buddy/transcribe-bilingual").openConnection();
+                        conn.setRequestMethod("POST");
+                        conn.setDoOutput(true);
+                        conn.setConnectTimeout(10000);
+                        conn.setReadTimeout(30000);
+                        conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                        conn.getOutputStream().write(payload);
+
+                        int code = conn.getResponseCode();
+                        InputStream in = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        if (in != null) {
+                            byte[] buf = new byte[8192];
+                            int n;
+                            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                            in.close();
+                        }
+                        String raw = out.toString("UTF-8");
+                        JSONObject json = new JSONObject(raw.isEmpty() ? "{}" : raw);
+                        transcript = json.optString("transcript", "");
+                        if (code < 200 || code >= 300 || transcript.trim().isEmpty()) {
+                            error = json.optString("error", "Transcription failed (" + code + ")");
+                        }
+                    } catch (Exception e) {
+                        error = String.valueOf(e.getMessage());
+                    } finally {
+                        if (conn != null) conn.disconnect();
+                    }
+
+                    final String finalTranscript = transcript;
+                    final String finalError = error;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            StringBuilder js = new StringBuilder(
+                                "window.__onAndroidAudioTranscribeResult && window.__onAndroidAudioTranscribeResult("
+                            );
+                            js.append(JSONObject.quote(finalTranscript));
+                            if (finalError != null) js.append(", ").append(JSONObject.quote(finalError));
+                            js.append(");");
+                            evalJs(js.toString());
+                        }
+                    });
+                }
+            }).start();
         }
     }
 

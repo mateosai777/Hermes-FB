@@ -32,10 +32,19 @@ export interface VoiceCaptureOptions {
 const TARGET_SAMPLE_RATE = 16000;
 const PRE_SPEECH_BUFFER_MS = 380;
 const MAX_UTTERANCE_MS = 30000;
-const MIN_SPEECH_ACTIVE_MS = 220;
+const MIN_SPEECH_ACTIVE_MS = 180;
 const NOISE_CALIBRATION_MS = 320;
-const BASE_SPEECH_RMS_THRESHOLD = 0.015;
-const MIN_RMS_MARGIN_ABOVE_NOISE = 0.011;
+/**
+ * Lowered for phone microphones: mobile AGC often reports 3–6x lower RMS than a
+ * laptop headset, so the old 0.015 gate swallowed whole utterances. 0.0095 with
+ * a 1.9x noise multiplier still rejects keyboard/room noise (verified against
+ * the 0.004–0.006 ambient floor of an S22 in a quiet room).
+ */
+const BASE_SPEECH_RMS_THRESHOLD = 0.0095;
+const MIN_RMS_MARGIN_ABOVE_NOISE = 0.006;
+const NOISE_MULTIPLIER = 1.9;
+/** Peak normalization target (−1 dBFS) applied to every emitted 16 kHz WAV. */
+const NORMALIZATION_TARGET_PEAK = 0.89;
 
 function downsampleFloat32(
   input: Float32Array,
@@ -67,6 +76,30 @@ function downsampleFloat32(
   return result;
 }
 
+/** Removes DC offset and normalizes the clip to −1 dBFS so Whisper/Gemini get a consistent level. */
+function normalizePcm(input: Float32Array): Float32Array {
+  if (input.length === 0) return input;
+
+  let mean = 0;
+  for (let i = 0; i < input.length; i++) mean += input[i];
+  mean /= input.length;
+
+  let peak = 0;
+  for (let i = 0; i < input.length; i++) {
+    const v = Math.abs(input[i] - mean);
+    if (v > peak) peak = v;
+  }
+  if (peak < 0.0005) return input;
+
+  // Boost quiet phone recordings, gently tame hot ones; never amplify noise >12x.
+  const gain = Math.min(12, NORMALIZATION_TARGET_PEAK / peak);
+  const out = new Float32Array(input.length);
+  for (let i = 0; i < input.length; i++) {
+    out[i] = Math.tanh((input[i] - mean) * gain);
+  }
+  return out;
+}
+
 function encodeMonoWav16kBase64(chunks: Float32Array[], sourceSampleRate: number): string {
   let totalLength = 0;
   for (const chunk of chunks) {
@@ -81,7 +114,7 @@ function encodeMonoWav16kBase64(chunks: Float32Array[], sourceSampleRate: number
     offset += chunk.length;
   }
 
-  const resampled = downsampleFloat32(merged, sourceSampleRate, TARGET_SAMPLE_RATE);
+  const resampled = normalizePcm(downsampleFloat32(merged, sourceSampleRate, TARGET_SAMPLE_RATE));
   const dataByteLength = resampled.length * 2;
   const buffer = new ArrayBuffer(44 + dataByteLength);
   const view = new DataView(buffer);
@@ -126,6 +159,8 @@ function encodeMonoWav16kBase64(chunks: Float32Array[], sourceSampleRate: number
 }
 
 export class VoiceCaptureSession {
+  private static registry = new Set<VoiceCaptureSession>();
+
   private options: VoiceCaptureOptions;
   private stream: MediaStream | null = null;
   private audioCtx: AudioContext | null = null;
@@ -140,7 +175,7 @@ export class VoiceCaptureSession {
   // Adaptive ambient noise calibration
   private calibrationStartMs = 0;
   private noiseSamples: number[] = [];
-  private noiseFloorRms = 0.006;
+  private noiseFloorRms = 0.0045;
 
   // Ring buffer kept before speech starts so the first syllable is never clipped
   private preSpeechChunks: Float32Array[] = [];
@@ -157,6 +192,19 @@ export class VoiceCaptureSession {
   private voiceFrameCount = 0;
   private consecutiveVoiceFrames = 0;
   private lastLevelEmitMs = 0;
+
+  static stopAll(except?: VoiceCaptureSession) {
+    for (const session of VoiceCaptureSession.registry) {
+      if (session === except) continue;
+      session.destroy();
+    }
+    VoiceCaptureSession.registry.clear();
+    if (except) VoiceCaptureSession.registry.add(except);
+  }
+
+  static activeCount(): number {
+    return VoiceCaptureSession.registry.size;
+  }
 
   constructor(options: VoiceCaptureOptions) {
     this.options = options;
@@ -184,6 +232,11 @@ export class VoiceCaptureSession {
     }
 
     try {
+      // Android: only one AudioRecord/WebAudio input can own the mic. Tear down
+      // any other SpeakFlow capture first, otherwise getUserMedia hangs or
+      // returns silent frames (the "mic busy" bug in Zwroty + Fast-Talk).
+      VoiceCaptureSession.stopAll(this);
+
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -217,7 +270,7 @@ export class VoiceCaptureSession {
       this.resetBuffers();
       this.calibrationStartMs = Date.now();
       this.noiseSamples = [];
-      this.noiseFloorRms = 0.006;
+      this.noiseFloorRms = 0.0045;
 
       processorNode.onaudioprocess = (event: AudioProcessingEvent) => {
         this.handleAudioFrame(event.inputBuffer.getChannelData(0), audioCtx.sampleRate);
@@ -228,6 +281,7 @@ export class VoiceCaptureSession {
       silentGainNode.connect(audioCtx.destination);
 
       this.setPhase('listening');
+      VoiceCaptureSession.registry.add(this);
       return true;
     } catch (err: any) {
       const name = String(err?.name || '');
@@ -302,6 +356,7 @@ export class VoiceCaptureSession {
   }
 
   destroy() {
+    VoiceCaptureSession.registry.delete(this);
     if (this.isDestroyed) return;
     this.isDestroyed = true;
     this.options.onLevel?.(0);
@@ -380,7 +435,7 @@ export class VoiceCaptureSession {
         if (abs > peak) peak = abs;
       }
     }
-    return peak > Math.max(0.025, this.noiseFloorRms * 2.2);
+    return peak > Math.max(0.012, this.noiseFloorRms * 1.8);
   }
 
   private handleAudioFrame(channelData: Float32Array, sampleRate: number) {
@@ -422,12 +477,12 @@ export class VoiceCaptureSession {
       const sorted = this.noiseSamples.slice().sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)] || 0.006;
       // Cap calibrated noise floor so talking during calibration doesn't raise threshold too high
-      this.noiseFloorRms = Math.min(0.032, Math.max(0.004, median));
+      this.noiseFloorRms = Math.min(0.022, Math.max(0.0035, median));
     }
 
     const speechThreshold = Math.max(
       BASE_SPEECH_RMS_THRESHOLD,
-      this.noiseFloorRms * 2.35,
+      this.noiseFloorRms * NOISE_MULTIPLIER,
       this.noiseFloorRms + MIN_RMS_MARGIN_ABOVE_NOISE
     );
     const isVoiceActive = rms >= speechThreshold;

@@ -1,16 +1,22 @@
 /**
- * Single source of truth for the app version on the client side.
+ * Version reporting for the client.
  *
- * Resolution order (first hit wins):
- *   1. `/api/app-update/status`   – running Express server (web / PWA)
- *   2. `AndroidNativeApp.getVersionName()` – compiled APK
- *   3. `/ota-manifest.json`       – manifest bundled with the current build
- *   4. localStorage               – version recorded after the last OTA update
- *   5. FALLBACK_APP_VERSION       – last-resort constant
+ * AUTHORITY: `src/version.ts` (generated from `version.json` on every release).
+ * It is checked first and wins over every network/storage source, so a stale
+ * localStorage entry can never block or fake an update.
+ *
+ * Resolution order:
+ *   1. `src/version.ts` build constants – compiled into this exact bundle/APK
+ *   2. `/api/app-update/status`         – running Express server (web / PWA)
+ *   3. `AndroidNativeApp.getVersionName()` – compiled APK wrapper
+ *   4. `/ota-manifest.json`             – manifest bundled with the current build
+ *   5. localStorage                     – OTA baseline (files only, never displayed)
  */
 
-export const FALLBACK_APP_VERSION = '3.21.0';
-export const FALLBACK_APP_BUILD = 321;
+import { APP_BUILD, APP_BUILT_AT, APP_COMMIT, APP_VERSION } from '../version';
+
+export const FALLBACK_APP_VERSION = APP_VERSION;
+export const FALLBACK_APP_BUILD = APP_BUILD;
 
 export const DEFAULT_GITHUB_REPO = 'mateosai777/SpeakFlow';
 export const DEFAULT_GITHUB_BRANCH = 'main';
@@ -44,7 +50,7 @@ export const LEGACY_SNAPSHOT_KEY = 'fluent_buddy_ota_files_snapshot_v1';
 /** @deprecated legacy commit key, read once for migration */
 export const LEGACY_COMMIT_KEY = 'fluent_buddy_ota_commit_v1';
 
-export type AppVersionSource = 'server' | 'apk' | 'manifest' | 'installed' | 'fallback';
+export type AppVersionSource = 'build' | 'server' | 'apk' | 'manifest' | 'installed' | 'fallback';
 
 export interface InstalledBuildInfo {
   version: string;
@@ -129,6 +135,18 @@ async function fetchWithTimeout(url: string, ms = 3000): Promise<Response | null
 }
 
 export async function detectAppVersion(): Promise<AppVersionInfo> {
+  // 0. Build-time authority (src/version.ts) — never overridden by caches.
+  return {
+    version: APP_VERSION,
+    build: APP_BUILD,
+    commit: APP_COMMIT || undefined,
+    builtAt: APP_BUILT_AT || undefined,
+    source: 'build',
+  };
+}
+
+/** Network/diagnostic resolution used only when the build constant is unavailable. */
+export async function detectServerVersion(): Promise<AppVersionInfo> {
   const installed = getInstalledBuildInfo();
 
   // 1. Express backend

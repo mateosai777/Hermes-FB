@@ -1257,15 +1257,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
             <input
               type="range"
-              min={0.65}
-              max={1.35}
+              min={0.75}
+              max={1.25}
               step={0.05}
               value={preferences.speechRate || 0.95}
               onChange={e => onUpdatePreferences({ speechRate: parseFloat(e.target.value) })}
               className="w-full accent-indigo-600 cursor-pointer"
             />
             <div className="grid grid-cols-6 gap-1.5">
-              {[0.75, 0.85, 0.95, 1.0, 1.1, 1.25].map(rate => (
+              {[0.75, 0.85, 0.95, 1.05, 1.15, 1.25].map(rate => (
                 <button
                   key={rate}
                   type="button"

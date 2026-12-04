@@ -21,6 +21,9 @@ import {
 import { EnglishLevel, PhraseItem, UserPreferences } from '../types';
 import { getPhraseLevel, matchesActivePhraseLevel } from '../data';
 import { speakText } from '../services/aiService';
+import { VoiceCaptureSession, type CapturedUtterance } from '../services/voiceCapture';
+import { transcribeUtterance } from '../services/recordingEngine';
+import { mergeTranscripts } from '../utils/transcriptMerge';
 import {
   evaluateFastTalkWithAI,
   FastTalkAiReport
@@ -225,6 +228,13 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
   const cardTranscriptOffsetRef = useRef<number>(0);
   const carriedCardSpokenRef = useRef<string>('');
   const currentSpokenRef = useRef<string>('');
+  // Parallel always-on 16 kHz WAV buffer → Whisper/Gemini. Browser STT stays for
+  // instant interim text; this guarantees every utterance is transcribed even
+  // when SpeechRecognition drops a `no-speech`/`network` result mid-sentence.
+  const parallelCaptureRef = useRef<VoiceCaptureSession | null>(null);
+  const aiSpokenRef = useRef<string>('');
+  const pendingAttemptIndexRef = useRef<number | null>(null);
+  const pendingAttemptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualInputRef = useRef<string>('');
   const cardStartTimeRef = useRef<number>(Date.now());
   const roundStartTimeRef = useRef<number>(Date.now());
@@ -349,6 +359,8 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
       }
       if (forceReleaseStream) {
         stopAudioMeter();
+        parallelCaptureRef.current?.destroy();
+        parallelCaptureRef.current = null;
       }
     },
     [stopAudioMeter]
@@ -360,10 +372,81 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
     };
   }, [stopContinuousRecognition]);
 
+  const handleCapturedUtterance = useCallback(
+    async (utterance: CapturedUtterance) => {
+      try {
+        const res = await transcribeUtterance(utterance, {
+          apiKey: preferences.apiKey,
+          groqApiKey: preferences.groqApiKey,
+          timeoutMs: 18000
+        });
+        const text = (res.transcript || '').trim();
+        if (!text) return;
+
+        aiSpokenRef.current = mergeTranscripts(aiSpokenRef.current, text);
+
+        // Late audio for a card that already advanced → upgrade that attempt.
+        const pendingIdx = pendingAttemptIndexRef.current;
+        if (pendingIdx !== null && attemptsRef.current[pendingIdx]) {
+          const updated = attemptsRef.current.map((attempt, idx) => {
+            if (idx !== pendingIdx) return attempt;
+            const mergedSpoken = mergeTranscripts(attempt.userSpoken, text);
+            const { scorePercent, status } = evaluateLocalPhraseMatch(
+              attempt.phraseItem.phrase,
+              mergedSpoken
+            );
+            return {
+              ...attempt,
+              userSpoken: mergedSpoken,
+              localScorePercent: Math.max(attempt.localScorePercent, scorePercent),
+              localStatus: scorePercent >= attempt.localScorePercent ? status : attempt.localStatus
+            };
+          });
+          attemptsRef.current = updated;
+          setAttempts(updated);
+          return;
+        }
+
+        const mergedCardText = mergeTranscripts(
+          mergeTranscripts(carriedCardSpokenRef.current, aiSpokenRef.current),
+          currentSpokenRef.current
+        );
+        currentSpokenRef.current = mergedCardText;
+        setLiveSpoken(mergedCardText);
+      } catch {
+        // Transcription is an additive safety net — never block the drill on it.
+      }
+    },
+    [preferences.apiKey, preferences.groqApiKey]
+  );
+
+  const ensureParallelCapture = useCallback(async () => {
+    if (parallelCaptureRef.current) return;
+    const session = new VoiceCaptureSession({
+      getSilenceTimeoutMs: () => 700,
+      onUtteranceReady: utterance => {
+        void handleCapturedUtterance(utterance);
+      },
+      onError: () => {
+        parallelCaptureRef.current = null;
+      }
+    });
+    parallelCaptureRef.current = session;
+    const started = await session.start();
+    if (!started) {
+      parallelCaptureRef.current = null;
+      session.destroy();
+    }
+  }, [handleCapturedUtterance]);
+
   const startContinuousRecognition = useCallback(
     (resetTranscripts = true) => {
       const SpeechRecognition =
         (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      // The 16 kHz WAV capture is the guaranteed path — start it even when the
+      // browser has no SpeechRecognition, otherwise Android WebView records nothing.
+      shouldKeepListeningRef.current = true;
+      void ensureParallelCapture();
       if (!SpeechRecognition) {
         setMicActive(false);
         return;
@@ -376,6 +459,7 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
 
       shouldKeepListeningRef.current = true;
       void ensurePersistentAudioStream();
+      void ensureParallelCapture();
 
       if (resetTranscripts) {
         fullTranscriptRef.current = '';
@@ -643,6 +727,16 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
       const updatedAttempts = [...attemptsRef.current, newAttempt];
       setAttempts(updatedAttempts);
 
+      // Give the parallel 16 kHz buffer a chance to deliver the tail of this
+      // utterance; a late transcript upgrades this attempt instead of being lost.
+      pendingAttemptIndexRef.current = updatedAttempts.length - 1;
+      if (pendingAttemptTimerRef.current) clearTimeout(pendingAttemptTimerRef.current);
+      pendingAttemptTimerRef.current = setTimeout(() => {
+        pendingAttemptIndexRef.current = null;
+      }, 6000);
+      parallelCaptureRef.current?.flushCurrentUtterance();
+      aiSpokenRef.current = '';
+
       // Slice transcript offset for the next card while keeping mic continuously open
       cardTranscriptOffsetRef.current = fullTranscriptRef.current.length;
       carriedCardSpokenRef.current = '';
@@ -744,6 +838,7 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
       cardTranscriptOffsetRef.current = fullTranscriptRef.current.length;
       carriedCardSpokenRef.current = '';
       currentSpokenRef.current = '';
+      aiSpokenRef.current = '';
       setLiveSpoken('');
       setTimeLeftMs(timerSec * 1000);
       setPhase('running');

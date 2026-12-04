@@ -56,13 +56,14 @@ import {
   analyzeBuddySessionWithAI,
   fetchBuddyHints,
   translateAndExtractPhrase,
-  translateMessageToPolish,
-  transcribeBilingualAudio
+  translateMessageToPolish
 } from '../services/buddyApi';
 import {
   VoiceCaptureSession,
   type CapturedUtterance
 } from '../services/voiceCapture';
+import { transcribeUtterance } from '../services/recordingEngine';
+import { translateWord, lookupWordSync, normalizeWord } from '../services/wordTranslator';
 import {
   analyzeSessionMessages,
   calculateSpeakingRate,
@@ -125,6 +126,8 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
   const [voicePhase, setVoicePhase] = useState<'idle' | 'listening' | 'speaking' | 'transcribing'>('idle');
   const [micLevel, setMicLevel] = useState(0);
   const [micError, setMicError] = useState<string | null>(null);
+  /** Captured audio kept when transcription fails, so the user can resend it. */
+  const [pendingUtterance, setPendingUtterance] = useState<CapturedUtterance | null>(null);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -143,6 +146,14 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
     Record<string, Array<{ phrase: string; translation: string }>>
   >({});
   const [selectedWordsByMsg, setSelectedWordsByMsg] = useState<Record<string, number[]>>({});
+  /** Instant translation popover for a tapped word. */
+  const [wordPopover, setWordPopover] = useState<{
+    msgId: string;
+    word: string;
+    translation: string;
+    loading: boolean;
+    error?: string;
+  } | null>(null);
 
   // Per-message Polish translation cache & toggle
   const [translatingMsgId, setTranslatingMsgId] = useState<string | null>(null);
@@ -319,28 +330,25 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
     setVoicePhase('transcribing');
 
     try {
-      const res = await transcribeBilingualAudio({
-        audioBase64: utterance.wavBase64,
-        mimeType: utterance.mimeType,
-        apiKey: apiKeyRef.current
+      const res = await transcribeUtterance(utterance, {
+        apiKey: preferences.apiKey,
+        groqApiKey: preferences.groqApiKey,
+        timeoutMs: 22000
       });
 
       setIsTranscribing(false);
       isTranscribingRef.current = false;
 
-      if (res.error) {
-        setMicError(res.error);
-        setVoicePhase('idle');
-        return;
-      }
-
       const cleanTranscript = (res.transcript || '').trim();
       if (!cleanTranscript) {
-        // Pure ambient silence/noise — ignore silently and resume listening if in Hands-Free
+        // Keep the WAV: the Send / Mic button retries it instead of dropping it.
+        setPendingUtterance(utterance);
+        if (res.error) setMicError(res.error);
         setVoicePhase('idle');
         return;
       }
 
+      setPendingUtterance(null);
       setVoicePhase('idle');
       await handleSendRef.current(
         cleanTranscript,
@@ -350,10 +358,11 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
     } catch {
       setIsTranscribing(false);
       isTranscribingRef.current = false;
+      setPendingUtterance(utterance);
       setMicError(
         lang === 'en'
-          ? 'Could not transcribe audio. Please try again.'
-          : 'Nie udało się rozpoznać mowy. Spróbuj ponownie.'
+          ? 'Could not transcribe audio — tap Send to retry the recording.'
+          : 'Nie udało się rozpoznać mowy — dotknij Wyślij, aby ponowić nagranie.'
       );
       setVoicePhase('idle');
     }
@@ -678,6 +687,15 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
   const startManualListening = async () => {
     if (isTranscribingRef.current) return;
 
+    // A previous capture failed to transcribe — resend it instead of asking the
+    // user to repeat themselves.
+    if (pendingUtterance && !manualCaptureRef.current && !isHandsFree) {
+      const retry = pendingUtterance;
+      setPendingUtterance(null);
+      void transcribeAndSendUtterance(retry);
+      return;
+    }
+
     // If Hands-Free is currently capturing speech, clicking mic immediately flushes & sends it
     if (isHandsFree && handsFreeCaptureRef.current) {
       if (voicePhase === 'speaking') {
@@ -759,6 +777,30 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
 
   const stripEdgePunctuation = (raw: string) =>
     raw.replace(/^[.,!?;:"'()[\]{}…–—-]+|[.,!?;:"'()[\]{}…–—-]+$/g, '').trim();
+
+  const handleWordTranslate = async (msg: ConversationMessage, token: string) => {
+    const word = token.replace(/[^\p{L}'’-]/gu, '').trim();
+    if (!word) return;
+
+    const local = lookupWordSync(word);
+    setWordPopover({
+      msgId: msg.id,
+      word,
+      translation: local || '',
+      loading: !local
+    });
+    if (local) return;
+
+    const res = await translateWord(word, msg.content, {
+      apiKey: preferences.apiKey,
+      groqApiKey: preferences.groqApiKey
+    });
+    setWordPopover(prev =>
+      prev && normalizeWord(prev.word) === res.word
+        ? { ...prev, translation: res.translation, loading: false, error: res.error }
+        : prev
+    );
+  };
 
   const handleToggleWordSelect = (msgId: string, tokenIndex: number) => {
     setSelectedWordsByMsg(prev => {
@@ -1588,6 +1630,52 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
               </div>
             </div>
 
+            {/* AI Voice Speed (0.75x – 1.25x, step 0.05) */}
+            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/70 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  {lang === 'en' ? 'AI voice speed' : 'Prędkość wypowiedzi lektora AI'}
+                </label>
+                <span className="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-bold tabular-nums">
+                  {(preferences.speechRate || 0.95).toFixed(2)}x
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-medium text-slate-500 tabular-nums">0.75x</span>
+                <input
+                  type="range"
+                  min={0.75}
+                  max={1.25}
+                  step={0.05}
+                  value={preferences.speechRate || 0.95}
+                  onChange={e => onUpdatePreferences({ speechRate: parseFloat(e.target.value) })}
+                  className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-slate-200 dark:bg-slate-700 accent-indigo-600"
+                />
+                <span className="text-[10px] font-medium text-slate-500 tabular-nums">1.25x</span>
+              </div>
+              <div className="grid grid-cols-6 gap-1">
+                {[0.75, 0.85, 0.95, 1.05, 1.15, 1.25].map(rate => (
+                  <button
+                    key={rate}
+                    type="button"
+                    onClick={() => onUpdatePreferences({ speechRate: rate })}
+                    className={`py-1 rounded-lg text-[10px] font-semibold border transition-all cursor-pointer ${
+                      Math.abs((preferences.speechRate || 0.95) - rate) < 0.01
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {rate.toFixed(2)}x
+                  </button>
+                ))}
+              </div>
+              <div className="flex justify-between text-[10px] text-slate-400">
+                <span>{lang === 'en' ? 'Slower / clearer' : 'Wolniej / wyraźniej'}</span>
+                <span>{lang === 'en' ? 'Step: 0.05x' : 'Skok: co 0,05x'}</span>
+                <span>{lang === 'en' ? 'Faster / natural' : 'Szybciej / naturalnie'}</span>
+              </div>
+            </div>
+
             {/* Buddy Features Quick Switches */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
@@ -1824,17 +1912,21 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
                           key={idx}
                           role="button"
                           tabIndex={0}
-                          onClick={() => handleToggleWordSelect(msg.id, idx)}
+                          onClick={() => {
+                            handleToggleWordSelect(msg.id, idx);
+                            void handleWordTranslate(msg, tok);
+                          }}
                           onKeyDown={e => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
                               handleToggleWordSelect(msg.id, idx);
+                              void handleWordTranslate(msg, tok);
                             }
                           }}
                           title={
                             lang === 'en'
-                              ? 'Tap word to select and add to reviews'
-                              : 'Kliknij słowo, aby zaznaczyć i dodać do powtórek'
+                              ? 'Tap a word for an instant translation'
+                              : 'Kliknij słowo, aby zobaczyć tłumaczenie'
                           }
                           className={`rounded-sm px-0.5 -mx-0.5 transition-colors cursor-pointer ${
                             isSelected
@@ -2369,6 +2461,36 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
             {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
           </button>
 
+          <div className="h-11 px-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                onUpdatePreferences({
+                  speechRate: Math.max(0.75, Math.round(((preferences.speechRate || 0.95) - 0.05) * 100) / 100)
+                })
+              }
+              className="w-6 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 font-bold cursor-pointer"
+              title={lang === 'en' ? 'Slower AI speech' : 'Wolniejszy lektor AI'}
+            >
+              −
+            </button>
+            <span className="text-[10px] font-bold tabular-nums text-slate-700 dark:text-slate-200 w-9 text-center">
+              {(preferences.speechRate || 0.95).toFixed(2)}x
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdatePreferences({
+                  speechRate: Math.min(1.25, Math.round(((preferences.speechRate || 0.95) + 0.05) * 100) / 100)
+                })
+              }
+              className="w-6 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 font-bold cursor-pointer"
+              title={lang === 'en' ? 'Faster AI speech' : 'Szybszy lektor AI'}
+            >
+              +
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -2423,16 +2545,82 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
             </button>
           ) : (
             <button
-              onClick={() => handleSendMessage()}
-              disabled={!inputText.trim()}
-              className="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white flex items-center justify-center transition-colors shadow-xs shrink-0 cursor-pointer"
-              title={t('buddy.send')}
+              onClick={() => {
+                if (pendingUtterance) {
+                  const retry = pendingUtterance;
+                  setPendingUtterance(null);
+                  void transcribeAndSendUtterance(retry);
+                  return;
+                }
+                handleSendMessage();
+              }}
+              disabled={!inputText.trim() && !pendingUtterance}
+              className={`w-10 h-10 rounded-xl disabled:opacity-50 text-white flex items-center justify-center transition-colors shadow-xs shrink-0 cursor-pointer ${
+                pendingUtterance
+                  ? 'bg-rose-600 hover:bg-rose-700'
+                  : 'bg-indigo-600 hover:bg-indigo-700'
+              }`}
+              title={
+                pendingUtterance
+                  ? lang === 'en'
+                    ? 'Send the recorded audio'
+                    : 'Wyślij nagrane audio'
+                  : t('buddy.send')
+              }
             >
               <Send className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
+
+      {/* Instant word translation popover */}
+      {wordPopover && (
+        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-[min(92vw,26rem)] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                  {wordPopover.word}
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakText(
+                      wordPopover.word,
+                      preferences.accent,
+                      preferences.speechRate || 0.95,
+                      preferences.selectedVoiceURI,
+                      preferences.speechPitch ?? 1.0
+                    )
+                  }
+                  className="p-1 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 cursor-pointer"
+                  title={lang === 'en' ? 'Listen' : 'Odsłuchaj'}
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                {wordPopover.loading
+                  ? lang === 'en'
+                    ? 'Translating…'
+                    : 'Tłumaczę…'
+                  : wordPopover.translation ||
+                    wordPopover.error ||
+                    (lang === 'en' ? 'No translation' : 'Brak tłumaczenia')}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setWordPopover(null)}
+              className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              title={lang === 'en' ? 'Close' : 'Zamknij'}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

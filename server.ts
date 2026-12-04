@@ -501,6 +501,75 @@ Return ONLY valid JSON:
     }
   });
 
+  // Instant word translation for tapping words inside chat bubbles.
+  // Local dictionary (src/data/wordDictionary.ts) covers the whole drill corpus;
+  // this endpoint is the AI fallback for out-of-corpus words and is cached.
+  const wordTranslationCache = new Map<string, string>();
+  app.post('/api/buddy/translate-word', async (req, res) => {
+    try {
+      const { word, context, apiKey, groqApiKey, aiProvider, primaryModel, fallbackModel } =
+        req.body || {};
+      const cleanWord = typeof word === 'string' ? word.trim().toLowerCase().replace(/[^\p{L}'’-]/gu, '') : '';
+      const cleanContext = typeof context === 'string' ? context.trim().slice(0, 240) : '';
+
+      if (!cleanWord || cleanWord.length > 60) {
+        return res.status(400).json({ error: 'Brak słowa do przetłumaczenia.' });
+      }
+
+      const cacheKey = cleanWord;
+      if (wordTranslationCache.has(cacheKey)) {
+        return res.json({ translation: wordTranslationCache.get(cacheKey), cached: true });
+      }
+
+      const effectiveApiKey = (apiKey || process.env.GEMINI_API_KEY || '').trim();
+      const effectiveGroqKey = resolveGroqApiKey(groqApiKey);
+      if (!effectiveApiKey && !effectiveGroqKey) {
+        return res.status(400).json({ error: 'Brak klucza API (Gemini lub Groq) do tłumaczenia.' });
+      }
+
+      const ai = effectiveApiKey ? createGeminiClient(effectiveApiKey) : null;
+      const prompt = [
+        'Podaj polskie znaczenie angielskiego słowa użytego w podanym zdaniu.',
+        'Zwróć WYŁĄCZNIE krótkie tłumaczenie (1–3 słowa, bez kropki, bez cudzysłowów).',
+        'Jeśli słowo jest formą czasownika, podaj bezokolicznik.',
+        '',
+        `Słowo: ${cleanWord}`,
+        cleanContext ? `Zdanie: ${cleanContext}` : ''
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const { response } = await generateWithFallback(
+        ai,
+        primaryModel || DEFAULT_PRIMARY_MODEL,
+        fallbackModel || DEFAULT_FALLBACK_MODEL,
+        {
+          contents: prompt,
+          config: { temperature: 0.1, maxOutputTokens: 40 }
+        },
+        effectiveApiKey,
+        { aiProvider, groqApiKey: effectiveGroqKey }
+      );
+
+      const translation = String(response.text || '')
+        .trim()
+        .replace(/^["'„”]|["'„”]$/g, '')
+        .split('\n')[0]
+        .slice(0, 120);
+      if (!translation) {
+        return res.status(502).json({ error: 'Nie udało się przetłumaczyć słowa.' });
+      }
+
+      wordTranslationCache.set(cacheKey, translation);
+      return res.json({ translation });
+    } catch (error: any) {
+      const rawMsg = String(error?.message || '');
+      return res.status(500).json({
+        error: rawMsg.startsWith('{') ? 'Błąd modelu AI podczas tłumaczenia słowa.' : rawMsg
+      });
+    }
+  });
+
   function isLikelySilentWav(base64: string): boolean {
     try {
       const buf = Buffer.from(base64, 'base64');

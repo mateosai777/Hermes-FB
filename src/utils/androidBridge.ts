@@ -18,6 +18,16 @@ interface AndroidSTTBridge {
   cancelListening: () => void;
 }
 
+interface AndroidAudioTranscribeBridge {
+  /** POSTs a base64 16 kHz WAV to /api/buddy/transcribe-bilingual from Java. */
+  transcribe: (
+    wavBase64: string,
+    mimeType: string,
+    apiKey: string,
+    groqApiKey: string
+  ) => void;
+}
+
 interface AndroidNativeAppBridge {
   getVersionName?: () => string;
   keepScreenOn?: (enabled: boolean) => void;
@@ -29,7 +39,9 @@ declare global {
   interface Window {
     AndroidTTS?: AndroidTTSBridge;
     AndroidSTT?: AndroidSTTBridge;
+    AndroidAudioTranscribe?: AndroidAudioTranscribeBridge;
     AndroidNativeApp?: AndroidNativeAppBridge;
+    __onAndroidAudioTranscribeResult?: (transcript: string, error?: string) => void;
     __onAndroidTtsStart?: (utteranceId: string) => void;
     __onAndroidTtsEnd?: (utteranceId: string) => void;
     __onAndroidTtsError?: (utteranceId: string, errorMsg?: string) => void;

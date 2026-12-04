@@ -8,6 +8,7 @@
  *   node scripts/bump-version.mjs sync    # only propagate version.json to other files
  */
 import fs from 'fs';
+import { execSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -104,5 +105,45 @@ if (fs.existsSync(androidManifest)) {
     .replace(/android:versionName="[^"]*"/, `android:versionName="${nextVersion}"`);
   fs.writeFileSync(androidManifest, xml, 'utf-8');
 }
+
+// AUTHORITATIVE client-side version file (imported by src/utils/appVersion.ts)
+const commitHash = (() => {
+  try {
+    return execSync('git rev-parse --short HEAD', {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .toString()
+      .trim();
+  } catch {
+    return 'local';
+  }
+})();
+const versionTs = `/**
+ * AUTORYTATYWNE ŹRÓDŁO WERSJI APLIKACJI (100%).
+ *
+ * Wygenerowane przez scripts/bump-version.mjs — nie edytuj ręcznie.
+ * Zmień version.json i uruchom \`node scripts/bump-version.mjs patch|minor|major\`.
+ */
+
+export const APP_VERSION = '${nextVersion}';
+export const APP_BUILD = ${nextBuild};
+export const APP_COMMIT = '${commitHash}';
+export const APP_BUILT_AT = '${release.releasedAt}';
+
+export const APP_IDENTITY = {
+  name: 'SpeakFlow',
+  packageId: 'app.fluentbuddy.s22',
+  version: APP_VERSION,
+  build: APP_BUILD,
+  commit: APP_COMMIT,
+  builtAt: APP_BUILT_AT,
+} as const;
+
+export function formatBuildLabel(): string {
+  return \`v\${APP_VERSION} · build \${APP_BUILD}\${APP_COMMIT ? \` · #\${APP_COMMIT}\` : ''}\`;
+}
+`;
+fs.writeFileSync(path.join(root, 'src/version.ts'), versionTs, 'utf-8');
 
 console.log(`SpeakFlow: v${current.version} (build ${current.build}) -> v${nextVersion} (build ${nextBuild})`);

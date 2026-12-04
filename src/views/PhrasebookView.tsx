@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
   Plus,
   Volume2,
@@ -33,6 +33,8 @@ import {
 } from '../types';
 import { getPhraseLevel, matchesActivePhraseLevel } from '../data';
 import { speakText } from '../services/aiService';
+import { UtteranceRecorder, transcribeUtterance, wavBase64ToObjectUrl } from '../services/recordingEngine';
+import type { CapturedUtterance } from '../services/voiceCapture';
 import { translateAndExtractPhrase } from '../services/buddyApi';
 import {
   DEFAULT_EXAMINER_THRESHOLDS,
@@ -312,11 +314,14 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
   // Strictness thresholds modal state
   const [showStrictnessModal, setShowStrictnessModal] = useState(false);
 
-  // Voice practice + MediaRecorder state per phrase card
+  // Voice practice state (unified 16 kHz WAV engine — no MediaRecorder/SpeechRecognition)
   const [practicingId, setPracticingId] = useState<string | null>(null);
+  const [practiceTranscribingId, setPracticeTranscribingId] = useState<string | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
   const [playingRecordingId, setPlayingRecordingId] = useState<string | null>(null);
   const [practiceFeedback, setPracticeFeedback] = useState<Record<string, PracticeFeedbackItem>>({});
 
+  const practiceRecorderRef = useRef<UtteranceRecorder | null>(null);
   const recognitionRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -335,6 +340,7 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
         } catch {}
       }
       mediaStreamRef.current?.getTracks().forEach(t => t.stop());
+      practiceRecorderRef.current?.cancel();
       playbackAudioRef.current?.pause();
       Object.values(audioUrlsRef.current).forEach((url: string) => URL.revokeObjectURL(url));
     };
@@ -512,48 +518,146 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
     audio.play().catch(() => setPlayingRecordingId(null));
   };
 
-  const handlePracticeVoice = async (item: PhraseItem, isShadowing: boolean = false) => {
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const finalizePracticeUtterance = async (
+    item: PhraseItem,
+    utterance: CapturedUtterance,
+    nativeTargetWpm: number
+  ) => {
+    setPracticingId(null);
+    setPracticeTranscribingId(item.id);
+    setMicLevel(0);
 
-    if (!SpeechRecognition) {
+    const audioUrl = wavBase64ToObjectUrl(utterance.wavBase64);
+    if (audioUrl) {
+      if (audioUrlsRef.current[item.id]) URL.revokeObjectURL(audioUrlsRef.current[item.id]);
+      audioUrlsRef.current[item.id] = audioUrl;
+    }
+
+    let spoken = '';
+    let sttConfidence = 0;
+    try {
+      const res = await transcribeUtterance(utterance, {
+        apiKey: preferences.apiKey,
+        groqApiKey: preferences.groqApiKey,
+        timeoutMs: 20000
+      });
+      spoken = (res.transcript || '').trim();
+      if (spoken) sttConfidence = res.source === 'android-native' ? 94 : 92;
+    } catch {
+      spoken = '';
+    }
+    setPracticeTranscribingId(null);
+
+    const failWith = (message: string) => {
       setPracticeFeedback(prev => ({
         ...prev,
         [item.id]: {
           passed: false,
           tier: 'red',
-          transcript:
-            lang === 'en'
-              ? 'Web Speech API is not supported in this browser.'
-              : 'Rozpoznawanie mowy Web Speech API nie jest obsługiwane w tej przeglądarce.',
+          transcript: message,
           sttConfidence: 0,
           wordAccuracy: 0,
           speakingConfidence: 0,
-          confidenceLabel: lang === 'en' ? 'No mic support' : 'Brak obsługi mikrofonu',
+          confidenceLabel: lang === 'en' ? 'No speech detected' : 'Nie wykryto mowy',
           strictnessLabel,
           requiredWordPct: activeThreshold.greenMin,
           yellowMinPct: activeThreshold.yellowMin,
           requiredSttPct: activeThreshold.minStt,
-        },
+          audioUrl: audioUrlsRef.current[item.id]
+        }
       }));
+    };
+
+    if (!spoken || spoken.replace(/[^\p{L}\p{N}\s']/gu, '').trim().length < 2) {
+      failWith(
+        lang === 'en'
+          ? 'No speech detected — speak clearly, closer to the microphone.'
+          : 'Nie wykryto mowy — powiedz zwrot wyraźnie bliżej mikrofonu.'
+      );
       return;
     }
 
+    const elapsedMs = Math.max(400, utterance.durationMs);
+    const bestWordRatio = computePhraseWordRatio(item.phrase, spoken, activeExaminerLevel);
+    const wordAccuracy = Math.round(bestWordRatio * 100);
+    const spokenWordCount = Math.max(1, spoken.split(/\s+/).length);
+    const estimatedWpm = Math.min(240, Math.max(35, Math.round((spokenWordCount / elapsedMs) * 60000)));
+    const wpmDiff = Math.abs(estimatedWpm - nativeTargetWpm);
+    const rhythmAccuracy = Math.max(40, Math.min(100, Math.round(100 - (wpmDiff / nativeTargetWpm) * 85)));
+    const paceScore = estimatedWpm >= 75 && estimatedWpm <= 185 ? 100 : estimatedWpm >= 50 ? 82 : 65;
+
+    const rawComposite = Math.round(wordAccuracy * 0.7 + sttConfidence * 0.2 + paceScore * 0.1);
+    const speakingConfidence = Math.min(100, Math.max(0, Math.min(rawComposite, wordAccuracy + 12)));
+
+    const passed =
+      wordAccuracy >= activeThreshold.greenMin && sttConfidence >= activeThreshold.minStt;
+    const failedByStt =
+      !passed && wordAccuracy >= activeThreshold.greenMin && sttConfidence < activeThreshold.minStt;
+    const tier: FeedbackTier = passed
+      ? 'green'
+      : wordAccuracy < activeThreshold.yellowMin
+      ? 'red'
+      : 'yellow';
+
+    const confidenceLabel =
+      lang === 'en'
+        ? tier === 'green'
+          ? speakingConfidence >= 90
+            ? 'Excellent'
+            : 'Passed'
+          : tier === 'yellow'
+          ? 'Close — refine pronunciation'
+          : 'Needs retry'
+        : tier === 'green'
+        ? speakingConfidence >= 90
+          ? 'Świetna wymowa'
+          : 'Zaliczone'
+        : tier === 'yellow'
+        ? 'Blisko — dopracuj wymowę'
+        : 'Do poprawy';
+
+    setPracticeFeedback(prev => ({
+      ...prev,
+      [item.id]: {
+        passed,
+        tier,
+        failedByStt,
+        transcript: spoken,
+        sttConfidence,
+        wordAccuracy,
+        speakingConfidence,
+        confidenceLabel,
+        audioUrl: audioUrlsRef.current[item.id],
+        strictnessLabel,
+        requiredWordPct: activeThreshold.greenMin,
+        yellowMinPct: activeThreshold.yellowMin,
+        requiredSttPct: activeThreshold.minStt,
+        isShadowing: false,
+        userWpm: estimatedWpm,
+        nativeTargetWpm,
+        rhythmAccuracy
+      }
+    }));
+
+    if (passed && onPracticePhraseSuccess) onPracticePhraseSuccess(item.id, item.phrase);
+  };
+
+  const handlePracticeVoice = async (item: PhraseItem, isShadowing: boolean = false) => {
+    // Second tap on the same card: finish now and transcribe what was captured.
     if (practicingId === item.id) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {}
-      stopRecordingAndCleanup();
-      setPracticingId(null);
+      const activeRecorder = practiceRecorderRef.current;
+      practiceRecorderRef.current = null;
+      if (activeRecorder) activeRecorder.stop();
       return;
     }
 
-    try {
-      recognitionRef.current?.stop();
-    } catch {}
+    practiceRecorderRef.current?.cancel();
+    practiceRecorderRef.current = null;
     stopRecordingAndCleanup();
 
-    // Pillar 3: In Shadowing Mode, first play the native TTS model utterance, then immediately open mic
+    const nativeTargetWpm = Math.round(125 * (preferences.speechRate || 0.95));
+
+    // Pillar 3: Shadowing — play the native model first, then open the mic.
     if (isShadowing) {
       setPracticingId(item.id);
       await new Promise<void>(resolve => {
@@ -581,185 +685,23 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
       });
     }
 
-    recordedChunksRef.current = [];
-    try {
-      if (navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined') {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        mediaStreamRef.current = stream;
-        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-          ? 'audio/webm;codecs=opus'
-          : MediaRecorder.isTypeSupported('audio/webm')
-          ? 'audio/webm'
-          : '';
-        const recorder = mimeType
-          ? new MediaRecorder(stream, { mimeType })
-          : new MediaRecorder(stream);
+    const recorder = new UtteranceRecorder();
+    practiceRecorderRef.current = recorder;
+    setPracticingId(item.id);
 
-        recorder.ondataavailable = (ev: BlobEvent) => {
-          if (ev.data && ev.data.size > 0) recordedChunksRef.current.push(ev.data);
-        };
-
-        recorder.onstop = () => {
-          const chunks = recordedChunksRef.current;
-          if (chunks.length > 0) {
-            const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
-            const newUrl = URL.createObjectURL(blob);
-            if (audioUrlsRef.current[item.id]) URL.revokeObjectURL(audioUrlsRef.current[item.id]);
-            audioUrlsRef.current[item.id] = newUrl;
-            setPracticeFeedback(prev => {
-              const existing = prev[item.id];
-              if (!existing) return prev;
-              return { ...prev, [item.id]: { ...existing, audioUrl: newUrl } };
-            });
-          }
-          if (mediaStreamRef.current) {
-            mediaStreamRef.current.getTracks().forEach(t => t.stop());
-            mediaStreamRef.current = null;
-          }
-        };
-
-        mediaRecorderRef.current = recorder;
-        recorder.start();
-      }
-    } catch {
-      // Proceed with SpeechRecognition only
-    }
-
-    const startTime = Date.now();
-    const nativeTargetWpm = Math.round(125 * (preferences.speechRate || 0.95));
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognitionRef.current = recognition;
-      recognition.lang = preferences.accent === 'british' ? 'en-GB' : 'en-US';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-
-      recognition.onstart = () => setPracticingId(item.id);
-
-      recognition.onresult = (event: any) => {
-        const elapsedMs = Math.max(400, Date.now() - startTime);
-        const resultObj = event.results[0][0];
-        const spoken = String(resultObj.transcript || '').trim();
-        const sttConfidence =
-          typeof resultObj.confidence === 'number' && resultObj.confidence > 0
-            ? Math.round(resultObj.confidence * 100)
-            : 88;
-
-        const bestWordRatio = computePhraseWordRatio(item.phrase, spoken, activeExaminerLevel);
-        const wordAccuracy = Math.round(bestWordRatio * 100);
-        const spokenWordCount = Math.max(1, spoken.split(/\s+/).length);
-        const estimatedWpm = Math.min(240, Math.max(35, Math.round((spokenWordCount / elapsedMs) * 60000)));
-        const wpmDiff = Math.abs(estimatedWpm - nativeTargetWpm);
-        const rhythmAccuracy = Math.max(40, Math.min(100, Math.round(100 - (wpmDiff / nativeTargetWpm) * 85)));
-        const paceScore =
-          estimatedWpm >= 75 && estimatedWpm <= 185 ? 100 : estimatedWpm >= 50 ? 82 : 65;
-
-        // Weight word accuracy heavily and cap overall score so high STT never masks wrong words
-        const rawComposite = Math.round(
-          wordAccuracy * 0.7 + sttConfidence * 0.2 + paceScore * 0.1
-        );
-        const speakingConfidence = Math.min(
-          100,
-          Math.max(0, Math.min(rawComposite, wordAccuracy + 12))
-        );
-
-        const passed =
-          wordAccuracy >= activeThreshold.greenMin &&
-          sttConfidence >= activeThreshold.minStt;
-
-        const failedByStt =
-          !passed &&
-          wordAccuracy >= activeThreshold.greenMin &&
-          sttConfidence < activeThreshold.minStt;
-
-        const tier: FeedbackTier = passed
-          ? 'green'
-          : wordAccuracy < activeThreshold.yellowMin
-          ? 'red'
-          : 'yellow';
-
-        const confidenceLabel =
-          lang === 'en'
-            ? tier === 'green'
-              ? speakingConfidence >= 90
-                ? 'Excellent'
-                : 'Passed'
-              : tier === 'yellow'
-              ? 'Close — refine pronunciation'
-              : 'Needs retry'
-            : tier === 'green'
-            ? speakingConfidence >= 90
-              ? 'Świetna wymowa'
-              : 'Zaliczone'
-            : tier === 'yellow'
-            ? 'Blisko — dopracuj wymowę'
-            : 'Do poprawy';
-
-        setPracticeFeedback(prev => ({
-          ...prev,
-          [item.id]: {
-            passed,
-            tier,
-            failedByStt,
-            transcript: spoken,
-            sttConfidence,
-            wordAccuracy,
-            speakingConfidence,
-            confidenceLabel,
-            audioUrl: audioUrlsRef.current[item.id],
-            strictnessLabel,
-            requiredWordPct: activeThreshold.greenMin,
-            yellowMinPct: activeThreshold.yellowMin,
-            requiredSttPct: activeThreshold.minStt,
-            isShadowing,
-            userWpm: estimatedWpm,
-            nativeTargetWpm,
-            rhythmAccuracy,
-          },
-        }));
-
-        if (passed && onPracticePhraseSuccess) {
-          onPracticePhraseSuccess(item.id, item.phrase);
-        }
-
-        stopRecordingAndCleanup();
+    const started = await recorder.start({
+      silenceTimeoutMs: 1800,
+      onLevel: level => setMicLevel(level),
+      onError: message => {
+        practiceRecorderRef.current = null;
         setPracticingId(null);
-      };
-
-      recognition.onerror = (ev: any) => {
-        const errCode = ev?.error || 'unknown';
-        stopRecordingAndCleanup();
-        setPracticingId(null);
-        if (errCode === 'aborted') return;
-
-        let friendlyMsg =
-          lang === 'en'
-            ? 'Could not recognize speech. Please try again.'
-            : 'Nie udało się rozpoznać mowy. Spróbuj ponownie.';
-        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-          friendlyMsg =
-            lang === 'en'
-              ? 'Microphone permission denied. Allow mic access in your browser.'
-              : 'Brak uprawnień do mikrofonu. Zezwól przeglądarce na dostęp do mikrofonu.';
-        } else if (errCode === 'audio-capture') {
-          friendlyMsg =
-            lang === 'en'
-              ? 'Microphone is busy or unavailable. Tap again to retry.'
-              : 'Mikrofon jest zajęty lub niedostępny. Spróbuj kliknąć ponownie.';
-        } else if (errCode === 'no-speech') {
-          friendlyMsg =
-            lang === 'en'
-              ? 'No speech detected — speak clearly closer to the mic.'
-              : 'Nie wykryto mowy — powiedz zwrot wyraźnie bliżej mikrofonu.';
-        }
-
+        setMicLevel(0);
         setPracticeFeedback(prev => ({
           ...prev,
           [item.id]: {
             passed: false,
             tier: 'red',
-            transcript: friendlyMsg,
+            transcript: message,
             sttConfidence: 0,
             wordAccuracy: 0,
             speakingConfidence: 0,
@@ -767,19 +709,18 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
             strictnessLabel,
             requiredWordPct: activeThreshold.greenMin,
             yellowMinPct: activeThreshold.yellowMin,
-            requiredSttPct: activeThreshold.minStt,
-          },
+            requiredSttPct: activeThreshold.minStt
+          }
         }));
-      };
+      },
+      onUtterance: utterance => {
+        practiceRecorderRef.current = null;
+        void finalizePracticeUtterance(item, utterance, nativeTargetWpm);
+      }
+    });
 
-      recognition.onend = () => {
-        stopRecordingAndCleanup();
-        setPracticingId(null);
-      };
-
-      recognition.start();
-    } catch {
-      stopRecordingAndCleanup();
+    if (!started) {
+      practiceRecorderRef.current = null;
       setPracticingId(null);
     }
   };
@@ -1157,6 +1098,7 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
             const isMastered = item.status === 'Mastered';
             const itemLvl = getPhraseLevel(item);
             const isListeningCard = practicingId === item.id;
+            const isTranscribingCard = practiceTranscribingId === item.id;
             const feedback = practiceFeedback[item.id];
             const isRedHighlight = feedback?.tier === 'red';
             const isYellowHighlight = feedback?.tier === 'yellow';
@@ -1286,16 +1228,28 @@ export const PhrasebookView: React.FC<PhrasebookViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handlePracticeVoice(item, false)}
-                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        disabled={isTranscribingCard}
+                        className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer disabled:cursor-wait ${
                           isListeningCard
                             ? 'bg-rose-500 text-white'
+                            : isTranscribingCard
+                            ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                             : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60 hover:bg-indigo-100'
                         }`}
                       >
-                        {isListeningCard ? (
+                        {isTranscribingCard ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>{lang === 'en' ? 'Analyzing…' : 'Analizuję…'}</span>
+                          </>
+                        ) : isListeningCard ? (
                           <>
                             <MicOff className="w-4 h-4" />
                             <span>{t('phrasebook.recording')}</span>
+                            <span
+                              className="h-3.5 w-1.5 rounded-full bg-white/80 transition-all"
+                              style={{ transform: `scaleY(${Math.max(0.25, Math.min(1, micLevel / 70))})` }}
+                            />
                           </>
                         ) : (
                           <>
