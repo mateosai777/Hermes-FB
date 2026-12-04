@@ -7,9 +7,17 @@ set -euo pipefail
 # and commits/pushes the release to Git / GitHub.
 
 SDK="${ANDROID_SDK_ROOT:-/tmp/android-sdk}"
-BT="$SDK/build-tools/34.0.0"
+BT="$SDK/build-tools/35.0.0"
 ANDROID_JAR="$SDK/platforms/android-34/android.jar"
 WORK="/tmp/apk-build"
+KEYSTORE="${SPEAKFLOW_KEYSTORE:-$HOME/.speakflow/speakflow.keystore}"
+KS_ALIAS="speakflow"
+KS_PASS="${SPEAKFLOW_KS_PASS:-speakflow2026}"
+
+APP_VERSION="$(node -p "require('./version.json').version")"
+APP_BUILD="$(node -p "require('./version.json').build")"
+APP_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo local)"
+export APP_VERSION APP_BUILD APP_COMMIT
 
 if ! command -v javac >/dev/null 2>&1; then
   echo "0/6 Installing OpenJDK 17 headless..."
@@ -25,7 +33,7 @@ if [ ! -f "$BT/aapt2" ] || [ ! -f "$ANDROID_JAR" ]; then
   mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
   rm -f /tmp/cmdline-tools.zip
   yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses >/dev/null 2>&1 || true
-  "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+  "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-34" "build-tools;35.0.0" >/dev/null
 fi
 
 echo "1/6 Building Vite production bundle..."
@@ -56,11 +64,11 @@ function walk(dir, base, out = []) {
   return out;
 }
 const manifest = {
-  version: "3.21.0",
-  buildNumber: 321,
+  version: process.env.APP_VERSION || "0.0.0",
+  buildNumber: Number(process.env.APP_BUILD || 0),
   builtAt: new Date().toISOString(),
-  commitHash: "v3.21.0",
-  githubRepo: "",
+  commitHash: process.env.APP_COMMIT || "local",
+  githubRepo: "mateosai777/SpeakFlow",
   githubBranch: "main",
   files: walk(distDir, distDir)
 };
@@ -72,15 +80,22 @@ rm -rf "$WORK"
 mkdir -p "$WORK/res/values" "$WORK/res/xml" "$WORK/assets/www" "$WORK/gen" "$WORK/classes" "$WORK/dex"
 cp -r android-apk/res/* "$WORK/res/"
 
-for density in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+for entry in "mipmap-mdpi:48" "mipmap-hdpi:72" "mipmap-xhdpi:96" "mipmap-xxhdpi:144" "mipmap-xxxhdpi:192"; do
+  density="${entry%%:*}"
+  size="${entry##*:}"
   mkdir -p "$WORK/res/$density"
-  cp public/pwa-192x192.png "$WORK/res/$density/ic_launcher.png"
-  cp public/pwa-192x192.png "$WORK/res/$density/ic_launcher_round.png"
+  if command -v convert >/dev/null 2>&1; then
+    convert public/pwa-512x512.png -resize "${size}x${size}" "$WORK/res/$density/ic_launcher.png"
+    convert public/pwa-512x512.png -resize "${size}x${size}" "$WORK/res/$density/ic_launcher_round.png"
+  else
+    cp public/pwa-192x192.png "$WORK/res/$density/ic_launcher.png"
+    cp public/pwa-192x192.png "$WORK/res/$density/ic_launcher_round.png"
+  fi
 done
 
 echo "3/6 Packaging production web assets..."
 cp -r dist/* "$WORK/assets/www/"
-rm -f "$WORK/assets/www/"*.apk "$WORK/assets/www/SpeakFlow-Instalator-Samsung-S22.html"
+rm -f "$WORK/assets/www/"*.apk "$WORK/assets/www/"SpeakFlow-Instalator-Android.html
 
 echo "4/6 Compiling & linking Android resources (aapt2)..."
 "$BT/aapt2" compile --dir "$WORK/res" -o "$WORK/compiled-res.zip"
@@ -106,20 +121,22 @@ zip -q -j -u "$WORK/unaligned.apk" "$WORK/dex/classes.dex"
 echo "6/6 Aligning & signing APK (zipalign + apksigner v2+v3)..."
 "$BT/zipalign" -f -p 4 "$WORK/unaligned.apk" "$WORK/aligned.apk"
 
-if [ ! -f "$WORK/fluentbuddy-s22.keystore" ]; then
+mkdir -p "$(dirname "$KEYSTORE")"
+if [ ! -f "$KEYSTORE" ]; then
+  echo "Generating a persistent signing key at $KEYSTORE (reused by every future build)..."
   keytool -genkeypair -noprompt \
-    -keystore "$WORK/fluentbuddy-s22.keystore" \
-    -alias fluentbuddy \
+    -keystore "$KEYSTORE" \
+    -alias "$KS_ALIAS" \
     -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass fluentbuddy2026 -keypass fluentbuddy2026 \
+    -storepass "$KS_PASS" -keypass "$KS_PASS" \
     -dname "CN=SpeakFlow, OU=Android, O=SpeakFlow, L=Warsaw, C=PL"
 fi
 
 "$BT/apksigner" sign \
-  --ks "$WORK/fluentbuddy-s22.keystore" \
-  --ks-key-alias fluentbuddy \
-  --ks-pass pass:fluentbuddy2026 \
-  --key-pass pass:fluentbuddy2026 \
+  --ks "$KEYSTORE" \
+  --ks-key-alias "$KS_ALIAS" \
+  --ks-pass "pass:$KS_PASS" \
+  --key-pass "pass:$KS_PASS" \
   --v1-signing-enabled true \
   --v2-signing-enabled true \
   --v3-signing-enabled true \

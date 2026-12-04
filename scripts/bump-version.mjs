@@ -105,4 +105,4 @@ if (fs.existsSync(androidManifest)) {
   fs.writeFileSync(androidManifest, xml, 'utf-8');
 }
 
-console.log(`Fluent Buddy: v${current.version} (build ${current.build}) -> v${nextVersion} (build ${nextBuild})`);
+console.log(`SpeakFlow: v${current.version} (build ${current.build}) -> v${nextVersion} (build ${nextBuild})`);

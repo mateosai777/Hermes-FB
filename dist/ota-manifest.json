@@ -1,8 +1,8 @@
 {
-  "version": "3.24.0",
-  "buildNumber": 326,
-  "builtAt": "2026-12-04T19:49:36.596Z",
-  "commitHash": "56c8eb5",
+  "version": "3.24.1",
+  "buildNumber": 327,
+  "builtAt": "2026-12-04T20:07:02.127Z",
+  "commitHash": "9f79f6e",
   "githubRepo": "mateosai777/SpeakFlow",
   "githubBranch": "main",
   "files": [
@@ -108,12 +108,12 @@
     },
     {
       "path": "sw.js",
-      "sha256": "624c8efbe44b139cabaf94b1acd266fdce8159f93cf4f7972c2bd69859698a6d",
+      "sha256": "b0a426a21a1f674cefff2b5a32437a8127bf51f813c6c42f72afa0f078781042",
       "size": 1819
     },
     {
       "path": "twa-manifest.json",
-      "sha256": "506446bfdde5d8538eaa8677f1fba8e4693bb5dbd3f375c996c97ed87cb059b0",
+      "sha256": "aee167d9db68ca8b679ce37f8c2614e1e765f7cb045caa8d8c5059b85a605d4a",
       "size": 2692
     },
     {
