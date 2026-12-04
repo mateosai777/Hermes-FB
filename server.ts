@@ -1491,6 +1491,9 @@ Return ONLY valid JSON matching this structure:
   };
 
   const isLoopbackRequest = (req: any): boolean => {
+    // Caddy fronts this app on :3011 and proxies from 127.0.0.1, so a LAN client
+    // would look local. Any proxy header means the real caller is remote.
+    if (req.headers?.['x-forwarded-for'] || req.headers?.['x-real-ip']) return false;
     const ip = String(req.ip || req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
     return ip === '127.0.0.1' || ip === '::1';
   };
