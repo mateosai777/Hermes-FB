@@ -4,6 +4,10 @@ import path from "node:path";
 
 import { buildBuddyPrompt } from "./buddy.prompt";
 import {
+  buildLanguagePolicyDirective,
+  detectUserLanguageIntent
+} from "./buddy.language";
+import {
   detectGentleWordRecovery,
   detectPolishWordsWithAI,
   mergeRecoveredWords
@@ -192,7 +196,11 @@ function prepareBuddyContext(request: BuddyChatRequest) {
 
   const ai = effectiveApiKey ? createGeminiClient(effectiveApiKey) : null;
 
-  const systemInstruction = buildBuddyPrompt(
+  const languageDirective = buildLanguagePolicyDirective(
+    detectUserLanguageIntent(request.message)
+  );
+
+  const baseSystemInstruction = buildBuddyPrompt(
     basePrompt,
     request.settings,
     request.memory,
@@ -203,6 +211,10 @@ function prepareBuddyContext(request: BuddyChatRequest) {
       scenarioContext: request.scenarioContext
     }
   );
+
+  const systemInstruction = languageDirective
+    ? `${baseSystemInstruction}\n\n${languageDirective}`
+    : baseSystemInstruction;
 
   const contents = buildNormalizedContents(request.history || [], request.message);
   const groqMessages = buildGroqMessages(contents);

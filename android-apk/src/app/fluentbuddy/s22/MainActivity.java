@@ -15,6 +15,8 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import java.util.Set;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
@@ -556,6 +558,40 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /** Chooses the best installed TTS voice for a locale (quality first, then offline). */
+    private void applyBestVoiceForLocale(Locale locale) {
+        if (textToSpeech == null || locale == null) return;
+        try {
+            Set<Voice> voices = textToSpeech.getVoices();
+            if (voices == null || voices.isEmpty()) return;
+
+            Voice best = null;
+            int bestScore = Integer.MIN_VALUE;
+            for (Voice voice : voices) {
+                if (voice == null || voice.getLocale() == null) continue;
+                if (!voice.getLocale().getLanguage().equalsIgnoreCase(locale.getLanguage())) continue;
+                Set<String> features = voice.getFeatures();
+                if (features != null && features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
+                    continue;
+                }
+
+                int score = voice.getQuality() * 10;
+                if (!voice.isNetworkConnectionRequired()) score += 4;
+                if (features != null) {
+                    if (features.contains("networkTts")) score += 2;
+                    if (features.contains("no-network")) score += 1;
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = voice;
+                }
+            }
+            if (best != null) textToSpeech.setVoice(best);
+        } catch (Exception ignored) {
+            // keep the engine default voice
+        }
+    }
+
     private class AndroidTTSBridge {
         @JavascriptInterface
         public void speak(final String text, final String lang, final float rate, final float pitch, final String utteranceId) {
@@ -577,7 +613,13 @@ public class MainActivity extends Activity {
                         }
                     }
                     textToSpeech.setLanguage(locale);
-                    textToSpeech.setSpeechRate(Math.max(0.5f, Math.min(2.0f, rate)));
+                    // Pick the highest-quality installed voice for this locale; the
+                    // default voice can be the old low-quality Pico engine.
+                    applyBestVoiceForLocale(locale);
+                    boolean polish = "pl".equalsIgnoreCase(locale.getLanguage());
+                    float effectiveRate = Math.max(0.5f, Math.min(2.0f, rate));
+                    if (polish) effectiveRate = Math.max(0.85f, Math.min(1.1f, effectiveRate));
+                    textToSpeech.setSpeechRate(effectiveRate);
                     textToSpeech.setPitch(Math.max(0.5f, Math.min(2.0f, pitch)));
                     Bundle params = new Bundle();
                     params.putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId);

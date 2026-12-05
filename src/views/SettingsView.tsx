@@ -1039,7 +1039,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span className="text-[11px] text-slate-400">Kliknij kartę, aby wybrać, lub ▶ aby odsłuchać</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 gap-2.5">
-            {SYSTEM_VOICE_PRESETS.map(preset => {
+            {SYSTEM_VOICE_PRESETS.filter(p => !p.lang.toLowerCase().startsWith('pl')).map(preset => {
               const isSelected = preferences.selectedVoiceURI === preset.id;
               return (
                 <div
