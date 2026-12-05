@@ -22,7 +22,7 @@ Legenda: `[x]` wdrożone i zweryfikowane, `[~]` wdrożone, wymaga testu na urzą
 - [x] **Banner offline** — `navigator.onLine` + zdarzenia `online`/`offline` w `App.tsx`.
 - [x] **Skrót w Fast-Talk** — `Space`/`Enter` = następna karta (poza polami tekstowymi).
 - [x] **Audyt** — `docs/AUDYT_WYDAJNOSCI_2026-12-05.md` (znaleziska, dowody, pomiary przed/po, otwarte punkty).
-- [ ] **Usunięcie `motion@12`** — nieużywana zależność; `npm uninstall` wymaga zgody (zmiana zależności).
+- [x] **Usunięcie `motion`** — nieużywana zależność usunięta z `package.json` i `package-lock.json` (3.26.2).
 
 ## 3.26.0 — Polski lektor i polityka językowa
 

@@ -1,11 +1,16 @@
 {
-  "version": "3.26.1",
-  "buildNumber": 333,
-  "builtAt": "2026-12-05T20:17:56.156Z",
-  "commitHash": "f8ae5ae",
+  "version": "3.26.2",
+  "buildNumber": 334,
+  "builtAt": "2026-12-05T20:27:53.399Z",
+  "commitHash": "6c088d3",
   "githubRepo": "mateosai777/SpeakFlow",
   "githubBranch": "main",
   "files": [
+    {
+      "path": "SpeakFlow-Android.apk.idsig",
+      "sha256": "f170f164c66c7cb3b93f494457db66027f9e7f265027c22d4f77c823d432602d",
+      "size": 22005
+    },
     {
       "path": "SpeakFlow-Instalator-Android.html",
       "sha256": "d7e3ef071a76282404c93bc14c47a1d9cfcc2bf575c8717cb512352f0f2a41e6",
@@ -17,23 +22,23 @@
       "size": 11064
     },
     {
-      "path": "assets/AnalyticsView-CS3Wmflm.js",
-      "sha256": "16e1d990956c3f162ae309a6d8ae1610e602885aacd6e57e8a496fda856f5b3e",
+      "path": "assets/AnalyticsView-4vYpYsKJ.js",
+      "sha256": "bd9c4e784af38e8d6240300740e51c5d2b581195dcff12dd87005647f83bb75d",
       "size": 42806
     },
     {
-      "path": "assets/CustomTopicsView-CHa0075k.js",
-      "sha256": "0d94fccac7707ae77cf3c4a7a7c4f28f5a443e5e75a5c52806769e9a36f633c7",
+      "path": "assets/CustomTopicsView-CMFno9YP.js",
+      "sha256": "9d7365d56fff30239e11bd9b05889c3c3ac056cb19a5d89abf7e2b2481e0e397",
       "size": 8612
     },
     {
-      "path": "assets/ScenariosView-CYNXaMFC.js",
-      "sha256": "d7ce17e32df9a33ef0af5cb7f7796ba954fa6a5fbb78b66056c1076a70d0ca54",
+      "path": "assets/ScenariosView-DU2OJN8Z.js",
+      "sha256": "7dc59bada42fbbc398c740e12007c8bdcb81b0506547997871704171dce54252",
       "size": 21008
     },
     {
-      "path": "assets/SettingsView-kDSdZ5Zd.js",
-      "sha256": "e8f66969e4cee0c6e88bf619131fe447c6305635a482379b5f1fa967d045c045",
+      "path": "assets/SettingsView-uMDxYQRj.js",
+      "sha256": "e2369e89ae368d26e23d210851be45e0968b805b38a9c7fad5ea26087d35e5e2",
       "size": 142117
     },
     {
@@ -57,8 +62,8 @@
       "size": 123225
     },
     {
-      "path": "assets/index-CYuyzEDV.js",
-      "sha256": "947afcc3086fccb0979502c5516d874b212ee8f727294bed3a7fe6cb4b522495",
+      "path": "assets/index-Czv6knTU.js",
+      "sha256": "f679bc5377728aba10cfc9ca25fc2d5e5a8371ebe1ec683704910bd3bd46b3d0",
       "size": 855995
     },
     {
@@ -73,7 +78,7 @@
     },
     {
       "path": "index.html",
-      "sha256": "aad30621960c937ba65d90ecfb739219c2a34c28e73965f8a02f1bcc95339489",
+      "sha256": "f9afd59ce4a5040ec7c10d66689954fd71196303cd0687d1e47d3e90b20bfca0",
       "size": 1586
     },
     {
@@ -113,12 +118,12 @@
     },
     {
       "path": "sw.js",
-      "sha256": "71295951aaf336c4af984d5430df686f81ee60d7c4b1ac93caacb9ba1ee0f53d",
+      "sha256": "a83fecd12445330c8f0eddaff86e6741e08eae3d82a6044111cc4e1d8fd1e72b",
       "size": 1946
     },
     {
       "path": "twa-manifest.json",
-      "sha256": "82e60d5de5388bbc0486a84bae31c5a814fa2c38a5672b9197ff94e724a32554",
+      "sha256": "82b61dbc69b27e031f4060039305572b8fe76d4ada3b8fae609408ecc15e3641",
       "size": 2692
     },
     {

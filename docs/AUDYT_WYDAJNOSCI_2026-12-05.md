@@ -32,7 +32,7 @@ Zakres: SPA React 19 + Express, PWA + APK, 890 fraz, 1 użytkownik i kilka urzą
 | 11 | Brak informacji o trybie offline | brak `navigator.onLine` | banner w `App.tsx` + nasłuch `online`/`offline` | natychmiastowa informacja zamiast 22 s timeoutu |
 | 12 | Skrót klawiszowy w Fast-Talk | brak | `Space`/`Enter` = następna karta (poza polami tekstowymi) | szybsze drills |
 | 13 | Phrasebook bez wirtualizacji (890 kart) | `visiblePhrases` | **już istniało** — stronicowanie `visibleCount` (`PhrasebookView.tsx:456`) | brak zmian, znalezisko nieaktualne |
-| 14 | `motion@12` nieużywany | `grep` w `src` = 0 trafień | **nieusunięty** — `npm uninstall` wymaga zgody użytkownika | 1 zależność mniej po akceptacji |
+| 14 | `motion@12` nieużywany | `grep` w `src` = 0 trafień | **usunięty** (`npm uninstall motion`, 3.26.2) | 1 zależność mniej, mniejszy lockfile |
 
 ---
 
@@ -78,6 +78,6 @@ Test w przeglądarce: aplikacja startuje, streaming odpowiada w całości, brak 
 
 | Temat | Powód blokady |
 |---|---|
-| Usunięcie `motion` z `package.json` | `npm uninstall` = zmiana zależności, wymaga zgody |
+| ~~Usunięcie `motion`~~ | wykonane w 3.26.2 |
 | Wirtualizacja listy fraz | nieaktualne — stronicowanie już jest |
 | Rate limit transkrypcji | poza zakresem tego audytu (bezpieczeństwo/koszty) |
