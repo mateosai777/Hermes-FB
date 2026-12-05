@@ -7,6 +7,23 @@ Legenda: `[x]` wdrożone i zweryfikowane, `[~]` wdrożone, wymaga testu na urzą
 
 ---
 
+## 3.26.1 — Wydajność i responsywność (audyt)
+
+- [x] **Throttling streamingu** — `src/utils/streamThrottle.ts`, batch 120 ms w `AiBuddyView.tsx` (oba strumienie: scenariusz i zwykła rozmowa).
+- [x] **Debounce zapisu sesji** — `App.tsx`: `sessionStorage` co 800 ms, pomijane podczas `isStreaming` (wcześniej każdy delta serializował 50 wiadomości).
+- [x] **Timer Fast-Talk** — `FastTalkChallenge.tsx`: `setInterval` 50 → **250 ms**, pasek z `transition-all duration-200`.
+- [x] **Kompresja HTTP** — `compression()` w `server.ts`; główny bundle **855 990 → 240 853 B** (3,55×).
+- [x] **Cache nagłówków** — `/assets` → `max-age=31536000, immutable`; `index.html`/`sw.js` → `no-cache`.
+- [x] **AudioWorklet** — `public/voice-processor.js` + `AudioWorkletNode` w `voiceCapture.ts`; VAD poza wątkiem UI, fallback do ScriptProcessor.
+- [x] **ErrorBoundary** — `src/components/ErrorBoundary.tsx`, owinięty w `main.tsx`; koniec białego ekranu.
+- [x] **Okno wiadomości** — 80 w DOM + „Pokaż N wcześniejszych" (`AiBuddyView.tsx`).
+- [x] **Cache listy głosów** — `getVoicesCached()` + `primeVoicesCache()` w `App.tsx` (mniej opóźnień TTS na Androidzie).
+- [x] **Cache hashy OTA** — `otaUpdate.service.ts` po `size` + `mtimeMs`; `/api/app-update/status` **25 ms** w ciepłym cache.
+- [x] **Banner offline** — `navigator.onLine` + zdarzenia `online`/`offline` w `App.tsx`.
+- [x] **Skrót w Fast-Talk** — `Space`/`Enter` = następna karta (poza polami tekstowymi).
+- [x] **Audyt** — `docs/AUDYT_WYDAJNOSCI_2026-12-05.md` (znaleziska, dowody, pomiary przed/po, otwarte punkty).
+- [ ] **Usunięcie `motion@12`** — nieużywana zależność; `npm uninstall` wymaga zgody (zmiana zależności).
+
 ## 3.26.0 — Polski lektor i polityka językowa
 
 ### Wymowa polska

@@ -174,6 +174,26 @@ function clearActiveTimers() {
   }
 }
 
+/** Voice list is stable per page load; calling getVoices() per utterance costs ~50-100 ms on Android. */
+let cachedVoices: SpeechSynthesisVoice[] = [];
+export function primeVoicesCache(): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const refresh = () => {
+    const list = window.speechSynthesis.getVoices();
+    if (list && list.length > 0) cachedVoices = list;
+  };
+  refresh();
+  window.speechSynthesis.addEventListener?.('voiceschanged', refresh);
+}
+
+function getVoicesCached(): SpeechSynthesisVoice[] {
+  if (cachedVoices.length > 0) return cachedVoices;
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const list = window.speechSynthesis.getVoices();
+  if (list && list.length > 0) cachedVoices = list;
+  return list || [];
+}
+
 export function stopSpeaking() {
   activeSpeakGeneration++;
   clearActiveTimers();
@@ -229,7 +249,7 @@ function buildUtterance(
   const polish = isPolishSpeechText(text);
   const utterance = new SpeechSynthesisUtterance(sanitizeForSpeech(text, { polish }));
   const safeVoiceURI = voiceURI.startsWith('gemini:') ? '' : voiceURI;
-  const voices = window.speechSynthesis.getVoices();
+  const voices = getVoicesCached();
 
   // A Polish picker entry must never drive English speech (and vice versa).
   const englishSafeURI = isPolishPresetId(safeVoiceURI) ? '' : safeVoiceURI;

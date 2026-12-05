@@ -64,6 +64,7 @@ import {
 } from '../services/voiceCapture';
 import { transcribeUtterance, UtteranceRecorder } from '../services/recordingEngine';
 import { translateWord, lookupWordSync, normalizeWord } from '../services/wordTranslator';
+import { createStreamBatcher } from '../utils/streamThrottle';
 import {
   analyzeSessionMessages,
   calculateSpeakingRate,
@@ -147,6 +148,7 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
   >({});
   const [selectedWordsByMsg, setSelectedWordsByMsg] = useState<Record<string, number[]>>({});
   /** Instant translation popover for a tapped word. */
+  const [showAllMessages, setShowAllMessages] = useState(false);
   const [wordPopover, setWordPopover] = useState<{
     msgId: string;
     word: string;
@@ -469,6 +471,12 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
     streamingSpeakerRef.current = speaker;
 
     let streamedSoFar = '';
+    // Coalesce SSE deltas: full re-render per token is the main source of jank.
+    const streamBatcher = createStreamBatcher(fullText => {
+      setMessages(prev =>
+        prev.map(m => (m.id === streamMsgId ? { ...m, content: fullText, isStreaming: true } : m))
+      );
+    });
     streamMessageToBuddy(
       {
         message: triggerPrompt,
@@ -489,16 +497,13 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
         onChunk: (delta, fullText) => {
           streamedSoFar = fullText;
           speaker.pushDelta(delta);
-          setMessages(prev =>
-            prev.map(m =>
-              m.id === streamMsgId ? { ...m, content: fullText, isStreaming: true } : m
-            )
-          );
+          streamBatcher.push(fullText);
         }
       }
     )
       .then(response => {
         const finalText = response.reply || streamedSoFar;
+        streamBatcher.cancel();
         setMessages(prev =>
           prev.map(m =>
             m.id === streamMsgId
@@ -518,6 +523,7 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
         activeAbortRef.current = null;
       })
       .catch(err => {
+        streamBatcher.cancel();
         setIsLoading(false);
         isLoadingRef.current = false;
         activeAbortRef.current = null;
@@ -1041,6 +1047,11 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
     streamingSpeakerRef.current = speaker;
 
     let streamedSoFar = '';
+    const streamBatcher = createStreamBatcher(fullText => {
+      setMessages(prev =>
+        prev.map(m => (m.id === streamMsgId ? { ...m, content: fullText, isStreaming: true } : m))
+      );
+    });
 
     try {
       const response = await streamMessageToBuddy(
@@ -1063,11 +1074,7 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
           onChunk: (delta, fullText) => {
             streamedSoFar = fullText;
             speaker.pushDelta(delta);
-            setMessages(prev =>
-              prev.map(m =>
-                m.id === streamMsgId ? { ...m, content: fullText, isStreaming: true } : m
-              )
-            );
+            streamBatcher.push(fullText);
           }
         }
       );
@@ -1082,6 +1089,7 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
       }
 
       const finalText = response.reply || streamedSoFar;
+      streamBatcher.cancel();
       setMessages(prev =>
         prev.map(m =>
           m.id === streamMsgId
@@ -1103,6 +1111,7 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
       isLoadingRef.current = false;
       activeAbortRef.current = null;
     } catch (err: any) {
+      streamBatcher.cancel();
       setIsLoading(false);
       isLoadingRef.current = false;
       activeAbortRef.current = null;
@@ -1861,7 +1870,24 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
             </p>
           </div>
         )}
-        {messages.map((msg) => {
+        {(() => {
+          const MAX_VISIBLE = 80;
+          const hiddenCount = Math.max(0, messages.length - MAX_VISIBLE);
+          const visible = showAllMessages ? messages : messages.slice(-MAX_VISIBLE);
+          return (
+            <>
+              {hiddenCount > 0 && !showAllMessages && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllMessages(true)}
+                  className="mx-auto px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+                >
+                  {lang === 'en'
+                    ? `Show ${hiddenCount} earlier messages`
+                    : `Pokaż ${hiddenCount} wcześniejszych wiadomości`}
+                </button>
+              )}
+              {visible.map((msg) => {
           const savedFromMsg = savedPhrasesByMsg[msg.id] || [];
           const isSavingThis = savingMsgId === msg.id;
           const selectedIndices = selectedWordsByMsg[msg.id] || [];
@@ -2297,7 +2323,10 @@ export const AiBuddyView: React.FC<AiBuddyViewProps> = ({
               </div>
             </div>
           );
-        })}
+              })}
+            </>
+          );
+        })()}
         <div ref={messagesEndRef} />
       </div>
 

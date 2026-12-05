@@ -800,6 +800,20 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
     ]
   );
 
+  // Space / Enter advances the card without waiting for the timer.
+  useEffect(() => {
+    if (phase !== 'running') return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (event.code !== 'Space' && event.key !== 'Enter') return;
+      event.preventDefault();
+      recordCurrentAndAdvance();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [phase, recordCurrentAndAdvance]);
+
   // Auto-advance early when user speaks the target phrase accurately
   useEffect(() => {
     if (phase !== 'running' || isPaused || !autoAdvanceOnMatch || advancingLockRef.current) return;
@@ -856,14 +870,11 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
   useEffect(() => {
     if (phase !== 'running' || isPaused) return;
 
+    // 250 ms is enough for a whole-second display; 50 ms meant 20 full re-renders
+    // of this 1.9k-line screen per second while a card was on screen.
     const interval = setInterval(() => {
-      setTimeLeftMs(prev => {
-        if (prev <= 60) {
-          return 0;
-        }
-        return prev - 50;
-      });
-    }, 50);
+      setTimeLeftMs(prev => (prev <= 250 ? 0 : prev - 250));
+    }, 250);
 
     return () => clearInterval(interval);
   }, [phase, isPaused]);
@@ -1393,7 +1404,7 @@ export const FastTalkChallenge: React.FC<FastTalkChallengeProps> = ({
           {/* Smooth Time Remaining Bar */}
           <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
             <div
-              className={`h-full transition-all duration-75 ${
+              className={`h-full transition-all duration-200 ease-linear ${
                 timeLeftMs <= 1200
                   ? 'bg-rose-600'
                   : timeLeftMs <= 2200

@@ -30,6 +30,7 @@ import { useBuddyMemory } from './hooks/useBuddyMemory';
 import type { BuddySettings, BuddyAnalystReport, ActiveScenarioContext } from './types/buddy';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { translate } from './i18n/translations';
+import { primeVoicesCache } from './services/aiService';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { HandsFreeAudioCoachModal } from './components/HandsFreeAudioCoachModal';
@@ -201,15 +202,39 @@ export default function App() {
     loadStorage('sessions', INITIAL_SESSIONS)
   );
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine
+  );
 
-  // Persist active chat across tab switches and page reloads within the session
   useEffect(() => {
-    try {
-      const toPersist = chatMessages.filter(m => !m.isStreaming).slice(-50);
-      sessionStorage.setItem(ACTIVE_CHAT_STORAGE_KEY, JSON.stringify(toPersist));
-    } catch {
-      // Ignore storage quota errors
-    }
+    primeVoicesCache();
+  }, []);
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  // Persist active chat across tab switches and page reloads within the session.
+  // Debounced 800 ms and skipped while a reply streams: previously every SSE delta
+  // serialized 50 messages on the main thread.
+  useEffect(() => {
+    if (chatMessages.some(m => m.isStreaming)) return;
+    const timer = setTimeout(() => {
+      try {
+        const toPersist = chatMessages.filter(m => !m.isStreaming).slice(-50);
+        sessionStorage.setItem(ACTIVE_CHAT_STORAGE_KEY, JSON.stringify(toPersist));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 800);
+    return () => clearTimeout(timer);
   }, [chatMessages]);
 
   // Sync state to localStorage & document attributes
@@ -936,6 +961,13 @@ export default function App() {
       onChangeLang={nextLang => updatePreferences({ uiLanguage: nextLang })}
     >
       <div className="fb-app-shell min-h-screen bg-[#F7F8FC] dark:bg-[#0B0F19] text-slate-900 dark:text-slate-100 font-sans transition-colors antialiased">
+        {!isOnline && (
+          <div className="sticky top-0 z-50 bg-amber-500 text-slate-950 text-xs font-semibold px-4 py-2 text-center">
+            {uiLang === 'en'
+              ? 'No internet connection — voice recognition and AI replies need the network.'
+              : 'Brak połączenia z internetem — rozpoznawanie mowy i odpowiedzi AI wymagają sieci.'}
+          </div>
+        )}
         <Header
           preferences={preferences}
           onUpdatePreferences={updatePreferences}

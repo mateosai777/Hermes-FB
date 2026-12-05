@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import http from 'http';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
@@ -48,6 +49,9 @@ const __dirname = path.dirname(__filename);
 
 async function startServer() {
   const app = express();
+  // gzip/brotli for HTML, JS, CSS, JSON and OTA manifests. The main bundle is
+  // 852 kB raw vs 241 kB gzipped, so this is the biggest transfer win on LAN.
+  app.use(compression({ threshold: 1024 }));
   app.use(express.json({ limit: '4mb' }));
 
   // Lightweight per-IP sliding-window rate limiter for /api/* (60 requests / minute)
@@ -1579,7 +1583,25 @@ Return ONLY valid JSON matching this structure:
 
   if (process.env.NODE_ENV === 'production') {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    // Hashed asset filenames never change → let the browser keep them forever.
+    app.use(
+      '/assets',
+      express.static(path.join(distPath, 'assets'), {
+        maxAge: '1y',
+        immutable: true,
+        etag: true
+      })
+    );
+    app.use(
+      express.static(distPath, {
+        maxAge: '1h',
+        etag: true,
+        setHeaders: res => {
+          // Entry points must revalidate so updates and SW changes land.
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      })
+    );
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
